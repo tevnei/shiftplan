@@ -1,0 +1,70 @@
+# ShiftPlan
+
+ShiftPlan is a rule-driven staff scheduling system for small teams such as cafés and local shops. This repository is the NUIST–SETU Software Development Tools CA2 team project.
+
+## Project scope
+
+The system focuses on staff and availability management, shift management, rule-driven staff recommendations and conflict checks, schedule confirmation and changes, and weekly/hour reports. It is an assistive scheduler rather than a global optimiser. The project does not include AI models, web or mobile clients, payroll, or complex permission systems.
+
+## Phase 1 foundation
+
+The monorepo contains four Gradle modules:
+
+| Module | Responsibility | Dependencies |
+| --- | --- | --- |
+| `shared` | Shared models and API contracts | — |
+| `domain` | Scheduling rules and domain logic | `shared` |
+| `server` | Ktor REST API and persistence boundary | `domain`, `shared` |
+| `client` | Clikt CLI and HTTP client | `shared` |
+
+The domain module stays independent of Ktor, SQLite, and CLI concerns. The initial server exposes `GET /health`; the CLI calls that endpoint. Product features will be implemented after this engineering foundation is accepted.
+
+## Requirements
+
+- JDK 21
+- Gradle Wrapper (no global Gradle installation required)
+
+The Gradle Wrapper distribution is pinned to Gradle 8.14 in `gradle/wrapper/gradle-wrapper.properties`. Kotlin plugin versions are pinned to 2.2.21, Ktor to 3.2.3, Detekt to 1.23.8, JUnit 5 to 5.10.0, and JaCoCo to 0.8.13.
+
+## Build and run
+
+```shell
+./gradlew clean check
+./gradlew :server:run
+./gradlew :client:run
+```
+
+PowerShell validation on Windows:
+
+```powershell
+$env:JAVA_HOME = 'C:\path\to\your\jdk-21'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+java -version
+.\gradlew.bat clean check --no-daemon
+```
+
+These environment assignments apply only to the current PowerShell process.
+
+On Windows, use `gradlew.bat` in place of `./gradlew`. The server listens on port 8080 by default; set `SHIFTPLAN_PORT` to override it. The CLI accepts `--server http://host:port`.
+
+## Docker
+
+```shell
+docker compose up --build
+```
+
+## Quality and delivery
+
+`check` runs JUnit 5 tests, JaCoCo report generation, and Detekt across modules. GitHub Actions verifies Linux and Windows builds with JDK 21. Version tags (`v*`) publish the client and server distributions.
+
+## Team responsibilities
+
+- **tevnei (50%)**: architecture, shared models, scheduling algorithm, business rules, Gradle, CI/CD, quality gates, Docker, profiling, integration, and releases.
+- **yumiko1113 (25%)**: REST API, SQLite persistence, server tests, and API documentation.
+- **zhouhangyu1234 (25%)**: CLI, HTTP communication, terminal interaction, client tests, and user guide.
+
+These percentages describe planned workload; actual contributions are determined by delivered work.
+
+## Development records
+
+Record work in `docs/DEVELOPMENT_LOG.md` using the team conventions in `docs/DEVELOPMENT_GUIDELINES.md`. Keep entries factual: describe changes, checks actually run and their results, and known blockers. Do not record planned or unexecuted checks as completed work.

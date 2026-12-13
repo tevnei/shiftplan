@@ -1,0 +1,15 @@
+.gradle/
+.gradle-user-home/
+**/build/
+.kotlin/
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.env
+.env.*
+local.properties
+*.db
+*.db-shm
+*.db-wal
