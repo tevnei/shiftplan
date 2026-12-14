@@ -6,7 +6,7 @@ ShiftPlan is a rule-driven staff scheduling system for small teams such as café
 
 The system focuses on staff and availability management, shift management, rule-driven staff recommendations and conflict checks, schedule confirmation and changes, and weekly/hour reports. It is an assistive scheduler rather than a global optimiser. The project does not include AI models, web or mobile clients, payroll, or complex permission systems.
 
-## Phase 1 foundation
+## Architecture and public contract
 
 The monorepo contains four Gradle modules:
 
@@ -17,7 +17,7 @@ The monorepo contains four Gradle modules:
 | `server` | Ktor REST API and persistence boundary | `domain`, `shared` |
 | `client` | Clikt CLI and HTTP client | `shared` |
 
-The domain module stays independent of Ktor, SQLite, and CLI concerns. The initial server exposes `GET /health`; the CLI calls that endpoint. Product features will be implemented after this engineering foundation is accepted.
+The domain module stays independent of Ktor, SQLite, and CLI concerns. The current server still exposes only `GET /health`; business REST routes and product workflows are contract-only at this stage. See [Architecture](docs/ARCHITECTURE.md), [REST API contract](docs/API_CONTRACT.md), and [Business rules](docs/BUSINESS_RULES.md).
 
 ## Requirements
 

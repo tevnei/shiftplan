@@ -20,5 +20,6 @@
 ## Team collaboration
 
 - Respect the responsibility split in `README.md`; coordinate shared contracts and API behavior with the relevant owner.
+- Treat changes to `shared` DTOs or `docs/API_CONTRACT.md` / `docs/BUSINESS_RULES.md` as cross-team contract changes; check server and client impact before marking a contract stable.
 - Record completed work and actual verification results in `docs/DEVELOPMENT_LOG.md` following `docs/DEVELOPMENT_GUIDELINES.md`.
 - Keep project documents focused on ShiftPlan; do not describe unrelated reference projects.
