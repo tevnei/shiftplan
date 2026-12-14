@@ -14,3 +14,13 @@
 - Added architecture, REST API, and normative business-rule documents. Defined role matching, full availability coverage, interval and week semantics, the 40-hour cap, conflict checks, repeated assignment behavior, and deterministic recommendation ties.
 - Design decisions and their reasons are recorded in `BUSINESS_RULES.md`; recurring availability, persistence, route handlers, the scheduling engine, and CLI workflows remain out of scope.
 - Verification: the developer reports that `gradlew.bat clean build` completed successfully in ordinary PowerShell with JDK 21. This environment did not rerun Gradle; the earlier sandbox attempt remained blocked before Gradle started by Wrapper lock-file access.
+
+## 2026-12-14 — tevnei — Phase 3A core scheduling engine
+
+- Replaced the domain placeholder with a pure `SchedulingEngine` for assignment validation, recommendations, cancellation existence checks, and replacement validation. It depends on `shared` and JDK time APIs only.
+- Encapsulated employees, availability, shifts, assignments, and business time zone in `SchedulingContext`; split assignment validation into policy, employee, conflict, weekly-limit, and capacity checks while retaining the established validation order.
+- Split `SchedulingEngine` orchestration from private assignment-validation and business-week calculation components to keep each class focused without changing public calls or scheduling behavior.
+- Corrected availability interval selection after the developer's test report showed adjacent availability windows were not both considered: the validator now considers every valid interval that intersects the shift before checking gap-free coverage.
+- Added domain unit tests for complete/fragmented availability, exact-touch and overlapping shifts, duplicate assignment, per-employee weekly limits and the 2,400-minute ceiling, business-week boundaries, spring and autumn DST week lengths, shift capacity, stable recommendation ordering, cancellation, and replacement success/failure without input mutation.
+- Updated `docs/DOMAIN_SCHEDULING.md` with the context-based service API, violation mapping, time calculation, and the requirement that server transactions revalidate before writes.
+- Verification: the developer reports that the local build and domain unit tests passed after the adjacent-window fix. Domain JaCoCo results: instruction coverage 95%, branch coverage 78%, line coverage 151/154, method coverage 54/55, and class coverage 8/8. The build and coverage run were performed in ordinary PowerShell; this environment did not rerun them.
