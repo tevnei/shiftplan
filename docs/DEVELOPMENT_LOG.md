@@ -1,5 +1,95 @@
 # ShiftPlan development log
 
+## 2026-12-15 — Yumiko1113 — Phase 3B.4 Server acceptance
+
+- Reviewed all 22 v1 operations against shared DTOs and the API, business and domain documents. Recorded the checklist and single-instance SQLite limits in `server/README.md`. No shared contract or quality configuration changes in this step.
+- Fixed missing cancellation status, inconsistent UUID and timestamp handling, local week enforcement, deactivation and affected assignment checks. Serialized partial updates and report snapshots, checked delete counts and protected against implicit commit after rollback failure.
+- Extended repository rollback checks and added seven HTTP acceptance tests covering restart, concurrent writes, failed replacement including an SQLite trigger failure, protected edits, local week boundaries, reports and error responses.
+- The sandbox blocked Wrapper network access. Ran with local JDK 21 outside the sandbox. An intermediate `gradlew.bat :server:check --console=plain --continue` flagged one long line. Corrected it and reran successfully. Final `gradlew.bat clean check build --console=plain --continue` passed with 19 tasks executed and 12 from cache. Server Detekt, tests and JaCoCo ran. JUnit reported 16 Server, 10 domain and 6 shared tests with zero failures, errors or skips. Domain and shared tests came from cache. Client had no test sources.
+- Server JaCoCo covered 4889/6054 instructions (80.76%), 212/386 branches (54.92%), 666/706 lines (94.33%), 195/209 methods and 48/51 classes. Multi-process writes and load testing remain unverified. Exclude local build logs and runtime files from any later commit.
+
+## 2026-12-15 — yumiko1113 — Phase 3B.3 build verification
+
+- Fixed the Server scheduling violation import and moved conflict validation out of `SchedulingService` to meet the existing Detekt function limit. Named the week length constant and corrected the Ktor `contentType` test import.
+- Reviewed Server scheduling code, tests, and dependency declarations. Kept the existing dependency versions and quality gate settings.
+- `gradlew.bat clean check --no-daemon --console=plain --continue` passed with JDK 21 (`BUILD SUCCESSFUL`); Server compilation, tests, Detekt and JaCoCo report completed. The default JDK 25 attempt failed before verification.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.3 build issue fix
+
+- Read the root `build-errors.txt`; it reports one failure: Detekt `TooManyFunctions` on `SchedulingService` (21 functions, limit 11).
+- Moved weekly assignment/report queries into `ScheduleReportService` and edit-protection checks into `SchedulingEditGuard`, updating API wiring. The guard now performs protected employee, shift, and availability writes/deletes in the same SQLite transaction as validation.
+- Reviewed affected API/service references and scanned Server main Kotlin files for lines over 120 characters; `git diff --check` reported no whitespace errors.
+- Verification attempted: `gradlew.bat build --no-daemon --console=plain` could not start because Windows denied access to the Gradle 8.14 wrapper distribution lock file under `C:\Users\20143\.gradle`. Compilation, tests, and Detekt remain unverified here; developer verification is required.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.2 verification
+
+- The developer reports that the Phase 3B.2 local build completed successfully in ordinary PowerShell. This environment did not rerun the build.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.3 scheduling workflows
+
+- The developer reports that the Phase 3B.2 local build passed in ordinary PowerShell.
+- Added server orchestration using the existing `SchedulingEngine` for recommendations, atomic assignment confirmation/replacement/cancellation, week-scoped assignment listing, and weekly schedule, hours, and unfilled-shift reports. Added transaction-aware repository operations so confirmation and replacement validate and persist through the same SQLite connection transaction.
+- Routed employee, availability, and shift edits through scheduling checks for future confirmed assignments; availability deletion and shift headcount reductions are protected.
+- Added scheduling API integration tests for recommendation/confirmation/report behavior, invalid recommendation limits, replacement, and cancellation. Updated server usage documentation.
+- Verification: `gradlew.bat :server:compileKotlin --no-daemon --console=plain` was attempted but the Wrapper could not open the Gradle 8.14 distribution lock file under the user Gradle directory (`FileNotFoundException`/access denied). New code and tests have not been compiled or executed in this environment; ordinary PowerShell verification is required.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.1 verification report
+
+- The developer reports that the local Phase 3B.1 build completed successfully in ordinary PowerShell. This result was reported by the developer; no build was run in this environment.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.2 REST CRUD foundation
+
+- Added employee, employee availability, and shift CRUD routes under `/api/v1`, including active/role filters and half-open overlap list queries. Created resources receive server-generated UUIDs.
+- Added validation for display names, role slugs, weekly minute limits, interval order and precision, required query parameters, path UUIDs, and empty PATCH requests. Added uniform shared error payloads for invalid requests, missing resources, referenced resources, and unexpected failures.
+- Added API tests for employee create/list/update/delete, filtering, invalid values, malformed JSON, malformed IDs, and missing resources. Added `server/README.md` describing run configuration and implemented endpoints.
+- The developer reported Phase 3B.1 local build success. Phase 3B.2 build/tests were not run in this environment; verification is pending in ordinary PowerShell. Global Detekt settings were not changed.
+- Assignment workflows, recommendations, reports, and scheduling-rule checks for edits are outside this sub-stage.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.2 Detekt cleanup
+
+- Read the latest 13-finding Server Detekt report. Split employee and shift route handlers into smaller operation functions, extracted PATCH emptiness and shared validation helpers, and replaced swallowed parse exceptions with `runCatching` result handling.
+- Moved `ApiFailure` into a matching `ApiFailure.kt` file and extracted route-level persistence failure mapping. Replaced reported weekly-minute and seconds constants with named constants.
+- Static review only; no build or Detekt run was performed. Developer verification remains pending.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.2 route decomposition
+
+- Split the route definitions into employee, availability, and shift files while retaining the `/api/v1` registration entry point and existing paths/status behavior.
+- Moved UUID and UTC whole-minute parsing into `RequestParsing.kt`, with field-specific `INVALID_REQUEST` errors; role, interval, and employee policy checks remain centralized in `RequestValidation.kt`.
+- Static scan found no wildcard imports or lines over the configured 120-character threshold in the API source files. No build or Detekt run was performed; verification remains pending.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.2 REST CRUD foundation
+
+- Added employee, availability, and shift CRUD routes under `/api/v1`, including filters and time-overlap list queries, with UUID generation for created resources.
+- Added request validation for names, role slugs, weekly minute limits, intervals, query parameters, path UUIDs, and empty PATCH requests. Added shared-shape error responses for invalid requests, missing resources, referenced resources, and unexpected failures.
+- Added API tests for employee lifecycle, query filtering, validation errors, malformed JSON, invalid IDs, and not-found responses. Added `server/README.md` with run configuration and current endpoint scope.
+- Verification: not run in this environment; developer verification is pending. No quality gate configuration was changed.
+- Scope note: scheduling-rule checks for edits that could invalidate confirmed assignments remain for the business workflow stage; assignment CRUD, recommendations, and reports are also out of this sub-stage.
+
+## 2026-12-14 — yumiko1113 — Transaction failure safety
+
+- Added a function-local Detekt suppression at the SQLite transaction boundary, with an English comment explaining that all `Throwable` failures must trigger rollback.
+- Transactions now roll back after any uncommitted failure; rollback and auto-commit restoration SQL failures are suppressed onto the original failure when one exists.
+- Added a test covering a non-`Exception` `Error`, rollback failure, and preservation of the original failure. No build or Detekt run was performed; developer verification is pending.
+
+## 2026-12-14 — yumiko1113 — SQLite transaction exception handling
+
+- Refactored SQLite transaction rollback handling to catch `Exception` and `Error` separately, avoiding a broad caught type while covering failures from the transaction block or commit.
+- Rollback failures are attached as suppressed exceptions so the original failure remains the one rethrown. No build or Detekt run was performed; developer verification is pending.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.1 database quality fixes
+
+- Read the reported Server Detekt text report and reformatted the database repositories and persistence tests, replacing wildcard imports and shortening the reported long lines.
+- Narrowed transaction rollback handling to `Exception`; rollback is still attempted before the original failure is rethrown.
+- Reviewed current persistence source for the reported wildcard-import and overlong-line findings. No build or Detekt rerun was performed; developer verification is pending.
+
+## 2026-12-14 — yumiko1113 — Phase 3B.1 SQLite persistence
+
+- Added SQLite schema initialization for employees, availability, shifts, and assignments, including foreign keys, uniqueness and data constraints, and query indexes.
+- Added repositories for all four shared entity types and a synchronized transaction boundary that commits on success and rolls back on failure.
+- Added server persistence tests for save/reload, foreign-key protection, and transaction rollback.
+- Verification: not run in this environment; the developer will run `gradlew.bat clean check` in ordinary PowerShell.
+- Handoff: REST routes and business orchestration remain for later Phase 3B sub-stages.
+
 ## 2026-12-13 — tevnei — Phase 1 engineering foundation
 
 - Added the Gradle multi-project foundation with `shared`, `domain`, `server`, and `client` modules, pinned JDK 21 toolchain configuration, and initial API model.

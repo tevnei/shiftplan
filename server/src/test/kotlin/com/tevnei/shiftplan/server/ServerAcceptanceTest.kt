@@ -1,0 +1,238 @@
+package com.tevnei.shiftplan.server
+
+import com.tevnei.shiftplan.server.persistence.SqliteDatabase
+import com.tevnei.shiftplan.shared.ApiErrorResponse
+import com.tevnei.shiftplan.shared.Assignment
+import com.tevnei.shiftplan.shared.Availability
+import com.tevnei.shiftplan.shared.Employee
+import com.tevnei.shiftplan.shared.RecommendationResponse
+import com.tevnei.shiftplan.shared.Shift
+import com.tevnei.shiftplan.shared.UnfilledShiftsResponse
+import com.tevnei.shiftplan.shared.WeeklyHoursResponse
+import com.tevnei.shiftplan.shared.WeeklyScheduleResponse
+import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import java.nio.file.Path
+import java.time.ZoneId
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+private const val STAFF = "/api/v1/employees"
+private const val SHIFTS = "/api/v1/shifts"
+private const val JOBS = "/api/v1/assignments"
+private const val REPORTS = "/api/v1/reports"
+private const val WEEK = "?weekStart=2099-01-05"
+private const val WINDOW = """"startsAt":"2099-01-05T09:00:00Z","endsAt":"2099-01-05T10:00:00Z""""
+private const val RANGE = "?from=2099-01-05T09:00:00Z&to=2099-01-05T10:00:00Z"
+private const val SHIFT = """{$WINDOW,"requiredRoleId":"cook","requiredHeadcount":1}"""
+
+class ServerAcceptanceTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private fun scenario(block: suspend HttpClient.() -> Unit) {
+        SqliteDatabase(directory.resolve("test.db")).use { db ->
+            testApplication {
+                application { module(db, ZoneId.of("Asia/Shanghai")) }
+                client.block()
+            }
+        }
+    }
+
+    @Test
+    fun `confirmation survives restart and failed replacement then cancellation restores vacancy`() {
+        scenario {
+            val a = worker("A")
+            val b = worker("B")
+            val id = create<Shift>(SHIFTS, SHIFT).id.value
+            val request = """{"shiftId":"$id","limit":2}"""
+            val candidates = send("/api/v1/scheduling/recommendations", request)
+                .decode<RecommendationResponse>().candidates
+            assertEquals(listOf(a, b).sorted(), candidates.map { it.employeeId.value })
+            assertEquals(emptyList<Assignment>(), get("$JOBS$WEEK").decode<List<Assignment>>())
+            create<Assignment>(JOBS, job(id, a))
+            send(JOBS, job(id, b)).conflict()
+            edit("$STAFF/$b", """{"active":false}""").decode<Employee>()
+        }
+        scenario {
+            val schedule = get("$REPORTS/weekly-schedule$WEEK").decode<WeeklyScheduleResponse>()
+            assertEquals("Asia/Shanghai", schedule.timeZone)
+            val original = schedule.shifts.single().assignments.single()
+            val path = "$JOBS/${original.id.value}"
+            val other = get("$STAFF?active=false").decode<List<Employee>>().single().id.value
+            edit(path, """{"employeeId":"$other"}""").conflict()
+            val filter = "&employeeId=${original.employeeId.value}"
+            assertEquals(listOf(original), get("$JOBS$WEEK$filter").decode<List<Assignment>>())
+            edit("$STAFF/$other", """{"active":true}""").decode<Employee>()
+            val hours = get("$REPORTS/weekly-hours$WEEK").decode<WeeklyHoursResponse>()
+            assertEquals(listOf(0, 60), hours.employees.map { it.assignedMinutes }.sorted())
+            assertEquals(HttpStatusCode.NoContent, delete(path).status)
+            delete(path).failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+            val gaps = get("$REPORTS/unfilled-shifts$WEEK").decode<UnfilledShiftsResponse>()
+            assertEquals(1, gaps.shifts.single().unfilledHeadcount)
+        }
+    }
+
+    @Test
+    fun `future assignments protect resources while deactivation preserves existing places`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        val shift = create<Shift>(SHIFTS, SHIFT.replace(":1}", ":2}"))
+        val id = shift.id.value
+        create<Assignment>(JOBS, job(id, a))
+        create<Assignment>(JOBS, job(id, b))
+        delete("$STAFF/$a").failure(HttpStatusCode.Conflict, "RESOURCE_IN_USE")
+        delete("$SHIFTS/$id").failure(HttpStatusCode.Conflict, "RESOURCE_IN_USE")
+        edit("$STAFF/$a", """{"roleIds":[]}""").conflict()
+        edit("$STAFF/$a", """{"maxWeeklyMinutes":59}""").conflict()
+        edit("$SHIFTS/$id", """{"requiredHeadcount":1}""").conflict()
+        edit("$SHIFTS/$id", """{"requiredRoleId":"chef"}""").conflict()
+        edit("$SHIFTS/$id", """{"startsAt":"2000-01-01T00:00:00Z","endsAt":"2000-01-01T01:00:00Z"}""").conflict()
+        assertEquals(shift, get("$SHIFTS/$id").decode<Shift>())
+        val base = "$STAFF/$a/availability"
+        val available = get("$base$RANGE").decode<List<Availability>>().single()
+        val path = "$base/${available.id.value}"
+        edit(path, """{"startsAt":"2099-01-05T09:01:00Z"}""").conflict()
+        delete(path).conflict()
+        edit("$STAFF/$a", """{"active":false}""").decode<Employee>()
+        edit(path, """{"startsAt":"2099-01-05T08:00:00Z"}""").decode<Availability>()
+        create<Availability>(base, "{$WINDOW}")
+        assertEquals(HttpStatusCode.NoContent, delete(path).status)
+        assertEquals(2, get("$JOBS$WEEK").decode<List<Assignment>>().size)
+    }
+
+    @Test
+    fun `concurrent confirmations cannot overfill or double book`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        val id = create<Shift>(SHIFTS, SHIFT).id.value
+        val results = coroutineScope {
+            listOf(a, b).map { async { send(JOBS, job(id, it)) } }.awaitAll()
+        }
+        results.single { it.status == HttpStatusCode.Conflict }.conflict()
+        val winner = results.single { it.status == HttpStatusCode.Created }.decode<Assignment>(HttpStatusCode.Created)
+        val overlap = create<Shift>(SHIFTS, SHIFT).id.value
+        send(JOBS, job(overlap, winner.employeeId.value)).conflict()
+        assertEquals(listOf(winner), get("$JOBS$WEEK").decode<List<Assignment>>())
+    }
+
+    @Test
+    fun `local week permits exact Monday end and rejects later end on create and patch`() = scenario {
+        val boundary = SHIFT.replace("05T09", "11T15").replace("05T10", "11T16")
+        val invalid = boundary.replace("16:00", "16:01")
+        send(SHIFTS, invalid).conflict()
+        val shift = create<Shift>(SHIFTS, boundary)
+        val path = "$SHIFTS/${shift.id.value}"
+        edit(path, invalid).conflict()
+        val updated = edit(path, """{"requiredHeadcount":2,"startsAt":null}""").decode<Shift>()
+        assertEquals(shift.copy(requiredHeadcount = 2), updated)
+        assertEquals(emptyList<Shift>(), get("$SHIFTS$RANGE").decode<List<Shift>>())
+        assertEquals(HttpStatusCode.NoContent, delete(path).status)
+    }
+
+    @Test
+    fun `SQLite failure after replacement rolls back and hides database details`() {
+        SqliteDatabase(directory.resolve("test.db")).use { db ->
+            db.transaction { connection ->
+                connection.createStatement().use {
+                    it.execute(
+                        """CREATE TRIGGER reject_change AFTER UPDATE ON assignments
+                            BEGIN SELECT RAISE(FAIL, 'private trigger message'); END""",
+                    )
+                }
+            }
+        }
+        scenario {
+            val a = worker("A")
+            val b = worker("B")
+            val shift = create<Shift>(SHIFTS, SHIFT)
+            val original = create<Assignment>(JOBS, job(shift.id.value, a))
+            val response = edit("$JOBS/${original.id.value}", """{"employeeId":"$b"}""")
+            val error = response.decode<ApiErrorResponse>(HttpStatusCode.InternalServerError)
+            assertEquals("INTERNAL_ERROR", error.code.name)
+            assertEquals("An unexpected server error occurred.", error.message)
+            assertEquals(0, error.details.size)
+            assertEquals(listOf(original), get("$JOBS$WEEK").decode<List<Assignment>>())
+            assertEquals(HttpStatusCode.NoContent, delete("$JOBS/${original.id.value}").status)
+        }
+    }
+
+    @Test
+    fun `concurrent partial updates preserve unrelated fields and availability ownership`() = scenario {
+        val path = "$STAFF/${worker("A")}"
+        val other = "$STAFF/${worker("B")}"
+        val availability = get("$path/availability$RANGE").decode<List<Availability>>().single()
+        delete("$other/availability/${availability.id.value}").failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+        coroutineScope {
+            listOf("""{"roleIds":[]}""", """{"displayName":"New"}""").map {
+                async { edit(path, it).decode<Employee>() }
+            }.awaitAll()
+        }
+        val updated = get(path).decode<Employee>()
+        assertEquals("New", updated.displayName)
+        assertEquals(emptySet<String>(), updated.roleIds)
+    }
+
+    @Test
+    fun `invalid inputs use the shared error envelope`() = scenario {
+        listOf(
+            get("$JOBS$WEEK&employeeId=1-2-3-4-5"),
+            get("$REPORTS/weekly-hours?weekStart=2099-01-06"),
+            get("$SHIFTS?from=bad"),
+            get("$STAFF?active=maybe"),
+            send(SHIFTS, SHIFT.replace("09:00:00Z", "09:00:01Z")),
+            send(SHIFTS, SHIFT.replace("Z", "+08:00")),
+            send(JOBS, job("bad", "bad")),
+            edit("$STAFF/${worker("A")}", "{}"),
+        ).forEach { it.failure(HttpStatusCode.BadRequest, "INVALID_REQUEST") }
+    }
+}
+
+private fun job(id: String, employee: String) = """{"shiftId":"$id","employeeId":"$employee"}"""
+
+private suspend fun HttpClient.worker(name: String): String {
+    val body = """{"displayName":"$name","roleIds":["cook"],"maxWeeklyMinutes":120}"""
+    val id = create<Employee>(STAFF, body).id.value
+    create<Availability>("$STAFF/$id/availability", "{$WINDOW}")
+    return id
+}
+
+private suspend inline fun <reified T> HttpClient.create(path: String, body: String): T =
+    send(path, body).decode(HttpStatusCode.Created)
+
+private suspend fun HttpClient.send(path: String, body: String) = post(path) {
+    contentType(ContentType.Application.Json)
+    setBody(body)
+}
+
+private suspend fun HttpClient.edit(path: String, body: String) = patch(path) {
+    contentType(ContentType.Application.Json)
+    setBody(body)
+}
+
+private suspend inline fun <reified T> HttpResponse.decode(expected: HttpStatusCode = HttpStatusCode.OK): T {
+    val body = bodyAsText()
+    assertEquals(expected, status, body)
+    return Json.decodeFromString(body)
+}
+
+private suspend fun HttpResponse.conflict() = failure(HttpStatusCode.Conflict, "SCHEDULING_CONFLICT")
+
+private suspend fun HttpResponse.failure(expected: HttpStatusCode, code: String) {
+    assertEquals(code, decode<ApiErrorResponse>(expected).code.name)
+}
