@@ -15,6 +15,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -29,6 +30,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -44,6 +46,24 @@ private const val SHIFT = """{$WINDOW,"requiredRoleId":"cook","requiredHeadcount
 class ServerAcceptanceTest {
     @TempDir
     lateinit var directory: Path
+
+    @Test
+    fun `only an absent port defaults to 8080`() {
+        assertEquals(8080, serverPort(null))
+        assertEquals(65535, serverPort("65535"))
+        listOf("", "wrong", "0", "-1", "65536").forEach { value ->
+            assertThrows(IllegalArgumentException::class.java) { serverPort(value) }
+        }
+    }
+
+    @Test
+    fun `routing and media errors have structured bodies and hide server types`() = scenario {
+        get("/api/v1/unknown").failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+        put(STAFF).failure(HttpStatusCode.MethodNotAllowed, "INVALID_REQUEST")
+        post(STAFF) { setBody("plain text") }.failure(HttpStatusCode.UnsupportedMediaType, "INVALID_REQUEST")
+        val error = send(SHIFTS, "{broken").decode<ApiErrorResponse>(HttpStatusCode.BadRequest)
+        assertEquals(false, error.details.any { it.message.contains("com.tevnei") })
+    }
 
     private fun scenario(block: suspend HttpClient.() -> Unit) {
         SqliteDatabase(directory.resolve("test.db")).use { db ->
@@ -114,6 +134,18 @@ class ServerAcceptanceTest {
         create<Availability>(base, "{$WINDOW}")
         assertEquals(HttpStatusCode.NoContent, delete(path).status)
         assertEquals(2, get("$JOBS$WEEK").decode<List<Assignment>>().size)
+    }
+
+    @Test
+    fun `concurrent claims on overlapping shifts cannot double book one worker`() = scenario {
+        val employee = worker("A")
+        val shifts = List(2) { create<Shift>(SHIFTS, SHIFT).id.value }
+        val results = coroutineScope {
+            shifts.map { async { send(JOBS, job(it, employee)) } }.awaitAll()
+        }
+        results.single { it.status == HttpStatusCode.Conflict }.conflict()
+        val winner = results.single { it.status == HttpStatusCode.Created }.decode<Assignment>(HttpStatusCode.Created)
+        assertEquals(listOf(winner), get("$JOBS$WEEK").decode<List<Assignment>>())
     }
 
     @Test

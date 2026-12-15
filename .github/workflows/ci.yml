@@ -37,11 +37,13 @@ jobs:
         run: chmod +x gradlew
       - name: Verify on Linux
         if: runner.os == 'Linux'
-        run: ./gradlew clean check :client:installDist :server:installDist -PreleaseVersion="$VERSION" --no-daemon
+        run: ./gradlew clean check :client:installDist :server:installDist :client:distTar :server:distTar -PreleaseVersion="$VERSION" --no-daemon
       - name: Verify on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\gradlew.bat clean check :client:installDist :server:installDist "-PreleaseVersion=$env:VERSION" --no-daemon
+        run: .\gradlew.bat clean check :client:installDist :server:installDist :client:distTar :server:distTar "-PreleaseVersion=$env:VERSION" --no-daemon
+      - name: Exercise packaged CLI and server
+        run: node scripts/acceptance.mjs
       - name: Upload quality reports
         if: always()
         uses: actions/upload-artifact@v6

@@ -5,8 +5,6 @@ import com.tevnei.shiftplan.shared.ApiErrorDetail
 import com.tevnei.shiftplan.shared.ApiErrorResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.plugins.BadRequestException
-import io.ktor.serialization.JsonConvertException
 import io.ktor.server.response.respond
 import java.sql.SQLException
 import java.util.UUID
@@ -48,12 +46,6 @@ internal fun resourceInUse(resource: String) = ApiFailure(
     ApiErrorCode.RESOURCE_IN_USE,
     "$resource is referenced by another resource.",
 )
-
-internal fun invalidBody(cause: BadRequestException): ApiFailure =
-    invalidRequest(cause.message ?: "Malformed JSON request body.")
-
-internal fun invalidJsonBody(cause: JsonConvertException): ApiFailure =
-    invalidRequest(cause.message ?: "Malformed JSON request body.")
 
 internal fun mapPersistenceFailure(exception: SQLException, resource: String): ApiFailure =
     if (exception.message?.contains("FOREIGN KEY", ignoreCase = true) == true ||

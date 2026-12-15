@@ -4,7 +4,7 @@ Use the CLI to manage employees, availability and shifts, then recommend and con
 
 ## Start here
 
-Use JDK 21. From the repository root, start the server in one terminal and leave it running.
+Use JDK 21. On a fresh Linux or macOS checkout, run `chmod +x gradlew` once. From the repository root, start the server in one terminal and leave it running.
 
 ```powershell
 .\gradlew.bat :server:run

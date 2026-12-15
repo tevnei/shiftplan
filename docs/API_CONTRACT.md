@@ -1,6 +1,6 @@
 # REST API contract — v1
 
-This document and `shared` DTOs define the public contract. The routes below are planned interfaces only in Phase 2; route handlers are not implemented yet. The base path is `/api/v1`. JSON uses UTF-8 and `application/json`. Resource IDs are opaque UUID strings. Timestamps use UTC `Z` format as specified in `BUSINESS_RULES.md`.
+This document and `shared` DTOs define the public contract for the 22 implemented operations. The base path is `/api/v1`. JSON uses UTF-8 and `application/json`. Resource IDs are opaque UUID strings. Timestamps use UTC `Z` format as specified in `BUSINESS_RULES.md`.
 
 ## Common behavior
 

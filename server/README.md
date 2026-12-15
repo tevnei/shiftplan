@@ -10,7 +10,9 @@ Use JDK 21 and the repository Gradle Wrapper:
 
 The service listens on port `8080` by default. Set `SHIFTPLAN_PORT` to choose a different port. SQLite stores data in `shiftplan.db` in the process working directory by default; set `SHIFTPLAN_DATABASE` to use another database path. Keep database files out of version control.
 
-## Phase 3B.4 REST acceptance
+After a clean build, extract the server TAR or ZIP and keep `bin/` beside `lib/`. Run `bin/server` on Linux or `.\bin\server.bat` in PowerShell. Set `JAVA_HOME` to JDK 21. The server binds all interfaces. An explicitly configured port must be 1–65535. Check `GET /health` before using the CLI. Keep the database path and business zone stable across restarts.
+
+## REST acceptance
 
 The `/api/v1` base path supports employee, availability, and shift CRUD, schedule recommendations and assignment lifecycle operations, and weekly schedule/hours/unfilled-shift reports. JSON request and response types are the shared DTOs. Error responses use the shared `ApiErrorResponse` format. Invalid request bodies and fields return `400 INVALID_REQUEST`; absent resources return `404 RESOURCE_NOT_FOUND`; scheduling-rule failures return `409 SCHEDULING_CONFLICT`; deleting a referenced employee or shift returns `409 RESOURCE_IN_USE`; unexpected failures return `500 INTERNAL_ERROR` without implementation details.
 

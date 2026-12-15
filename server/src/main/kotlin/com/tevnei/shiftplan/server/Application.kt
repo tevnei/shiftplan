@@ -3,8 +3,8 @@ package com.tevnei.shiftplan.server
 import com.tevnei.shiftplan.domain.SchedulingEngine
 import com.tevnei.shiftplan.server.api.ApiFailure
 import com.tevnei.shiftplan.server.api.apiRoutes
-import com.tevnei.shiftplan.server.api.invalidBody
-import com.tevnei.shiftplan.server.api.invalidJsonBody
+import com.tevnei.shiftplan.server.api.invalidRequest
+import com.tevnei.shiftplan.server.api.notFound
 import com.tevnei.shiftplan.server.api.respondFailure
 import com.tevnei.shiftplan.server.api.respondUnexpected
 import com.tevnei.shiftplan.server.persistence.Repositories
@@ -13,6 +13,8 @@ import com.tevnei.shiftplan.server.scheduling.ScheduleReportService
 import com.tevnei.shiftplan.server.scheduling.SchedulingEditGuard
 import com.tevnei.shiftplan.server.scheduling.SchedulingService
 import com.tevnei.shiftplan.shared.HealthResponse
+import com.tevnei.shiftplan.shared.ApiErrorCode
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.JsonConvertException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -30,9 +32,17 @@ import io.ktor.server.routing.routing
 import java.nio.file.Path
 
 private const val DEFAULT_PORT = 8080
+private const val MAX_PORT = 65535
+
+internal fun serverPort(value: String?): Int {
+    if (value == null) return DEFAULT_PORT
+    return requireNotNull(value.toIntOrNull()?.takeIf { it in 1..MAX_PORT }) {
+        "SHIFTPLAN_PORT must be an integer from 1 to 65535."
+    }
+}
 
 fun main() {
-    val port = System.getenv("SHIFTPLAN_PORT")?.toIntOrNull() ?: DEFAULT_PORT
+    val port = serverPort(System.getenv("SHIFTPLAN_PORT"))
     embeddedServer(Netty, port = port, host = "0.0.0.0", module = { module() }).start(wait = true)
 }
 
@@ -55,8 +65,14 @@ fun Application.module(
     install(ContentNegotiation) { json() }
     install(StatusPages) {
         exception<ApiFailure> { call, failure -> call.respondFailure(failure) }
-        exception<BadRequestException> { call, failure -> call.respondFailure(invalidBody(failure)) }
-        exception<JsonConvertException> { call, failure -> call.respondFailure(invalidJsonBody(failure)) }
+        exception<BadRequestException> { call, _ -> call.respondFailure(invalidRequest("Invalid request body.")) }
+        exception<JsonConvertException> { call, _ ->
+            call.respondFailure(invalidRequest("Malformed JSON request body."))
+        }
+        status(HttpStatusCode.NotFound) { call, _ -> call.respondFailure(notFound("Resource")) }
+        status(HttpStatusCode.UnsupportedMediaType, HttpStatusCode.MethodNotAllowed) { call, status ->
+            call.respondFailure(ApiFailure(status, ApiErrorCode.INVALID_REQUEST, status.description))
+        }
         exception<Throwable> { call, _ -> call.respondUnexpected() }
     }
     routing {
