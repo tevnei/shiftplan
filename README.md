@@ -29,6 +29,7 @@ The Gradle Wrapper distribution is pinned to Gradle 8.14 in `gradle/wrapper/grad
 ## Build and run
 
 ```shell
+chmod +x gradlew
 ./gradlew clean check
 ./gradlew :server:run
 ```
@@ -53,6 +54,10 @@ These environment assignments apply only to the current PowerShell process.
 
 On Windows, use `gradlew.bat` in place of `./gradlew`. The server listens on port 8080 by default; set `SHIFTPLAN_PORT` to override it. The CLI accepts `--server http://host:port`.
 
+## System acceptance
+
+With JDK 21, Node.js 22 or 24 and tar on PATH, run `./gradlew clean check build` (Windows PowerShell uses `.\gradlew.bat clean check build`), then `node scripts/acceptance.mjs` from the repository root. The Node script uses only built-in modules. It extracts the client and server TARs to a temporary directory, exercises all 22 commands against a local server, restarts it with the same temporary database and checks concurrent confirmations. See the [Phase 4 results](docs/PHASE4.md).
+
 ## Docker
 
 ```shell
@@ -61,7 +66,7 @@ docker compose up --build
 
 ## Quality and delivery
 
-`check` runs JUnit 5 tests, JaCoCo report generation, and Detekt across modules. GitHub Actions verifies Linux and Windows builds with JDK 21. Version tags (`v*`) publish the client and server distributions.
+`check` runs JUnit 5 tests, JaCoCo report generation, and Detekt across modules. GitHub Actions runs these checks and system acceptance on Linux and Windows with JDK 21. Version tags (`v*`) build both ZIPs. The current release job uploads the client ZIP and its checksum.
 
 ## Team responsibilities
 

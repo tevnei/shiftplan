@@ -1,5 +1,11 @@
 # ShiftPlan development log
 
+## 2026-12-15 — tevnei — Phase 4 system integration (#5)
+
+- Checked all four module dependencies and the 22 CLI/API operations. Fixed empty routing and media error responses, internal type names in malformed JSON errors and invalid server port fallback. Added server regression tests, LF wrapper policy, packaged acceptance script and Windows/Linux CI invocation. Updated running and contract documentation without changing DTOs or business rules.
+- Baseline `gradlew.bat clean check build --console=plain --continue` passed with 15 cached tasks. First uncached verification found one Detekt line-length issue. After correction `gradlew.bat clean check build --rerun-tasks --no-build-cache --console=plain --continue` passed all 34 tasks, 66 JUnit tests, four clean Detekt reports and JaCoCo report generation.
+- The first packaged run was blocked at taskkill in the sandbox. After cleanup, `node scripts/acceptance.mjs` passed on Windows outside the sandbox, including restart, offline handling, concurrent confirmations and 22/22 operations. Git Bash launcher smoke checks passed. [Evidence and limitations](PHASE4.md) include the transcripts. Native Linux awaits CI. GitHub returned 404 for Issue #5.
+
 ## 2026-12-15 — zhouhangyu1234 — Phase 3C acceptance and user guide
 
 - Checked the five CLI groups against all 22 v1 operations and the server routes. Added client/README.md with launcher instructions, a scheduling walkthrough, all commands and exit codes. Updated the root README to reflect the implemented API.
