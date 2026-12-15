@@ -1,5 +1,34 @@
 # ShiftPlan development log
 
+## 2026-12-15 — zhouhangyu1234 — Phase 3C acceptance and user guide
+
+- Checked the five CLI groups against all 22 v1 operations and the server routes. Added client/README.md with launcher instructions, a scheduling walkthrough, all commands and exit codes. Updated the root README to reflect the implemented API.
+- Added client acceptance tests for headers, optional fields, success messages, tables, unexpected HTTP status and media type, and structured conflict errors. Rejected server port zero and checked UTF-8 JSON responses. Fixed two issues observed with the Windows launcher. The matching SLF4J 2.0.17 no-op runtime provider prevents startup warnings on stderr. ASCII table borders avoid garbled line drawing.
+- JDK 21 verification passed with `gradlew.bat clean check build --console=plain --continue` after adding the logging provider. Final `gradlew.bat clean check build --rerun-tasks --no-build-cache --console=plain --continue` passed with all 34 tasks executed. All four module Detekt reports were clean. JUnit ran 31 client, 16 server, 10 domain and 6 shared tests with zero failures, errors or skips.
+- Client JaCoCo covered 4641/4726 instructions (98.20%), 102/124 branches (82.26%), 452/456 lines (99.12%), 208/212 methods and 51/51 classes. No quality settings changed.
+- Ran the packaged Windows client against the packaged server on a temporary port with an isolated SQLite database and UTC. Health and all 22 operations passed on both runs. Verified replacement retained the assignment ID, 240 minutes, one open place, rejected duplicate confirmation and referenced deletion, second cancellation and malformed UUID. The final run also checked the table borders and employee ID. Stopped the test server after each run.
+- Windows only. GitHub returned 404 for issues 13–16, so acceptance used the supplied Phase 3C scope, local contract and implementation. Exclude the pre-existing untracked build-errors.txt and all generated files from any commit.
+
+## 2026-12-15 — zhouhangyu1234 — Phase 3C.3 CLI output and errors
+
+- Updated client commands to render terminal tables with Clikt's existing Mordant library. Added weekly totals, staffing counts, UTC interval labels, empty results, concise write confirmations and global `--json` for successful responses. Added Monday, headcount and recommendation limit checks.
+- Standardized stderr diagnostics and exit codes. Success returns 0, invalid input 1, missing resources 3, conflicts 4, connectivity failures 5 and server or response errors 6. Structured errors include supplied details and request IDs.
+- Added eight TerminalOutputTest cases and expanded ShiftPlanCliTest. Fixed duplicate imports and Detekt TooManyFunctions after the first build. The next run exposed Clikt's input exit code of 1. Aligned HTTP 400 with that code and verified both paths.
+- JDK 21 `gradlew.bat clean check build --console=plain --continue` passed with 19 tasks executed and 15 from cache. Client Detekt, JaCoCo and 26 tests ran with no failures or skips. Other modules' tests came from cache. CLI tests used a loopback HTTP fixture, without a live ShiftPlan server.
+
+## 2026-12-15 — zhouhangyu1234 — Phase 3C.2 CLI commands
+
+- Added 22 Clikt operations under employee, availability, shift, schedule and report in client. Each command calls the existing HTTP client. Added group and command help, JSON output, delete and cancellation confirmations, input checks and field-level error messages. Kept the no-argument health check.
+- Extracted HttpTestFixture and added ten CLI tests for command routing, options, payloads, output, help, invalid arguments and URLs, conflict handling and health. Tests use a loopback HTTP fixture. Live server integration remains unverified.
+- Ran `gradlew.bat clean check build --console=plain --continue` with JDK 21. Fixed Detekt MaxLineLength and ComplexCondition findings across two failed runs. Final build passed with 19 tasks executed and 15 from cache. Client Detekt and JaCoCo ran. All 18 client tests passed without skips. The remaining modules' tests came from cache.
+
+## 2026-12-15 — zhouhangyu1234 — Phase 3C.1 HTTP client
+
+- The developer also confirmed the successful 3C.1 build before starting 3C.2.
+- Added ShiftPlanClient and BusinessApi in client for all 22 v1 operations using Ktor CIO and shared DTOs. Routed the existing CLI health check through the same transport. Preserved HTTP status, structured errors and request IDs, and distinguished malformed responses from connectivity failures.
+- Added eight ShiftPlanClientTest cases using a loopback HTTP server. These cover all business routes, JSON payloads, filters, empty deletes, error responses and connection refusal. No live ShiftPlan server integration was run.
+- JDK 21 verification with `gradlew.bat clean check build --console=plain --continue` initially passed before tests were added. The next run passed tests but failed Detekt on SwallowedException. Preserved the cause in CliktError and reran successfully. Client Detekt, eight tests and JaCoCo ran, with other modules' tests restored from cache. No open blockers.
+
 ## 2026-12-15 — Yumiko1113 — Phase 3B.4 Server acceptance
 
 - Reviewed all 22 v1 operations against shared DTOs and the API, business and domain documents. Recorded the checklist and single-instance SQLite limits in `server/README.md`. No shared contract or quality configuration changes in this step.
