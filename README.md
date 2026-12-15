@@ -17,7 +17,7 @@ The monorepo contains four Gradle modules:
 | `server` | Ktor REST API and persistence boundary | `domain`, `shared` |
 | `client` | Clikt CLI and HTTP client | `shared` |
 
-The domain module stays independent of Ktor, SQLite, and CLI concerns. The current server still exposes only `GET /health`; business REST routes and product workflows are contract-only at this stage. See [Architecture](docs/ARCHITECTURE.md), [REST API contract](docs/API_CONTRACT.md), [Business rules](docs/BUSINESS_RULES.md), and the [domain engine integration guide](docs/DOMAIN_SCHEDULING.md).
+The domain module stays independent of Ktor, SQLite, and CLI concerns. The [server](server/README.md) exposes `GET /health` and 22 v1 operations. The [CLI user guide](client/README.md) covers installation, command syntax, a scheduling example and exit codes. See [Architecture](docs/ARCHITECTURE.md), [REST API contract](docs/API_CONTRACT.md), [Business rules](docs/BUSINESS_RULES.md), and the [domain engine integration guide](docs/DOMAIN_SCHEDULING.md).
 
 ## Requirements
 
@@ -31,7 +31,13 @@ The Gradle Wrapper distribution is pinned to Gradle 8.14 in `gradle/wrapper/grad
 ```shell
 ./gradlew clean check
 ./gradlew :server:run
-./gradlew :client:run
+```
+
+Keep the server running and use a second terminal for the CLI.
+
+```shell
+./gradlew :client:run --args="--help"
+./gradlew :client:run --args="employee list"
 ```
 
 PowerShell validation on Windows:
