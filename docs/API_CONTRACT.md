@@ -5,6 +5,8 @@ This document and `shared` DTOs define the public contract for the 22 implemente
 ## Common behavior
 
 - `GET` reads return `200 OK`; successful creates return `201 Created` and the created resource; successful `PATCH` returns `200 OK` and the updated resource; successful deletes return `204 No Content`.
+- JSON requires quoted keys and string values. Unknown keys, trailing commas and missing required fields are rejected. UTC years must be between 0000 and 9999 inclusive for bodies and query bounds.
+- The [lifecycle rules](BUSINESS_RULES.md#lifecycle-decisions) apply to shift PATCH and assignment POST, PATCH and DELETE. An ended shift locks on its first confirmation. Further changes return `409 SCHEDULING_CONFLICT` with detail `HISTORICAL_ASSIGNMENT`. Moving confirmed work into the past or changing time or role for inactive assignees also returns 409.
 - Invalid JSON, invalid fields, invalid IDs in request bodies, invalid date/time or week parameters return `400 Bad Request` with `INVALID_REQUEST`.
 - Missing resources return `404 Not Found` with `RESOURCE_NOT_FOUND`.
 - Scheduling-rule failures return `409 Conflict` with `SCHEDULING_CONFLICT`. Deleting a referenced resource returns `409 Conflict` with `RESOURCE_IN_USE`.
@@ -127,7 +129,7 @@ All report endpoints require `weekStart=YYYY-MM-DD`, which must be an ISO Monday
 | Method and path | Success and meaning |
 | --- | --- |
 | `GET /reports/weekly-schedule?weekStart=2026-12-14` | `200` `WeeklyScheduleResponse`; all week's shifts and confirmed assignments |
-| `GET /reports/weekly-hours?weekStart=2026-12-14` | `200` `WeeklyHoursResponse`; confirmed minutes per active employee, including zero |
+| `GET /reports/weekly-hours?weekStart=2026-12-14` | `200` `WeeklyHoursResponse`; all confirmed minutes per active employee (including zero) and per inactive employee with ended work that week |
 | `GET /reports/unfilled-shifts?weekStart=2026-12-14` | `200` `UnfilledShiftsResponse`; only shifts with unfilled places |
 
 Representative weekly-hours response:

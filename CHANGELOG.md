@@ -1,5 +1,12 @@
 # ShiftPlan changelog
 
+## v1.0.1
+
+- Lock ended shifts with confirmations, preserve historical minutes after deactivation and block reassignment of inactive workers through shift edits.
+- Reject malformed JSON, unknown fields and timestamps outside UTC years 0000 through 9999. Check existing databases for extended years before upgrading.
+- Add server logging and client regression tests for suspended HTTP calls and invalid IDs.
+- Include a loadable Linux server image (shiftplan-server:1.0.1) alongside both application ZIP and TAR distributions.
+
 ## v1.0.0
 
 Initial ShiftPlan server and CLI distribution. Both applications require Java 21.

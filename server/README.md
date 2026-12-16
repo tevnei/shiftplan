@@ -34,9 +34,9 @@ All paths below are relative to `/api/v1`. See the [v1 contract](../docs/API_CON
 | `/shifts/{shiftId}` | GET, PATCH, DELETE | Confirmed headcount floor, affected employees' assignments, reference protection |
 | `/scheduling/recommendations` | POST (200) | Limit 1–100, ascending weekly minutes then employee ID |
 | `/assignments` | GET, POST | Monday weekStart and optional employeeId for GET, atomic confirmation for POST |
-| `/assignments/{assignmentId}` | PATCH, DELETE | Replacement keeps the ID. A second cancellation returns 404. |
+| `/assignments/{assignmentId}` | PATCH, DELETE | Ended confirmations are locked (409). Replacement keeps the ID. A second cancellation returns 404. |
 | `/reports/weekly-schedule` | GET | All shifts and confirmed assignments |
-| `/reports/weekly-hours` | GET | Active employees including zero minutes |
+| `/reports/weekly-hours` | GET | Active employees including zero minutes and inactive employees with ended work that week |
 | `/reports/unfilled-shifts` | GET | Positive vacancies only |
 
 Reports require a local Monday `weekStart=YYYY-MM-DD` and include the configured zone. A shift may end exactly at the next local Monday boundary. Extending beyond it returns 409 on both create and edit. Null PATCH fields are unchanged. An empty patch returns 400.

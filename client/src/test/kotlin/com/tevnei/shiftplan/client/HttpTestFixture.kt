@@ -22,7 +22,7 @@ abstract class HttpTestFixture {
                 headers.add(call.requestHeaders.mapKeys { it.key.lowercase() })
                 calls.add("${call.requestMethod} ${call.requestURI.path}" +
                     (call.requestURI.query?.let { query -> "?$query" } ?: "") to body)
-                val (status, json) = replies.remove()
+                val (status, json) = checkNotNull(replies.poll(5, java.util.concurrent.TimeUnit.SECONDS))
                 val bytes = json.encodeToByteArray()
                 if (status != 204) call.responseHeaders.add("Content-Type", responseType)
                 call.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())

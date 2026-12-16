@@ -35,7 +35,7 @@ class SchedulingApiTest {
         val employee = Json.decodeFromString<Employee>(employeeResponse.bodyAsText())
         client.post("/api/v1/employees/${employee.id.value}/availability") {
             contentType(ContentType.Application.Json)
-            setBody("""{"startsAt":"2026-12-14T09:00:00Z","endsAt":"2026-12-14T13:00:00Z"}""")
+            setBody("""{"startsAt":"2099-01-05T09:00:00Z","endsAt":"2099-01-05T13:00:00Z"}""")
         }
         val shiftResponse = client.post("/api/v1/shifts") {
             contentType(ContentType.Application.Json)
@@ -54,9 +54,9 @@ class SchedulingApiTest {
             setBody("""{"shiftId":"$shiftId","employeeId":"${employee.id.value}"}""")
         }
         assertEquals(HttpStatusCode.Created, assignment.status)
-        val weekly = client.get("/api/v1/reports/weekly-schedule?weekStart=2026-12-14")
+        val weekly = client.get("/api/v1/reports/weekly-schedule?weekStart=2099-01-05")
         assertEquals(HttpStatusCode.OK, weekly.status)
-        val unfilled = client.get("/api/v1/reports/unfilled-shifts?weekStart=2026-12-14")
+        val unfilled = client.get("/api/v1/reports/unfilled-shifts?weekStart=2099-01-05")
         assertEquals(HttpStatusCode.OK, unfilled.status)
         assertEquals(0, Json.parseToJsonElement(unfilled.bodyAsText()).jsonObject["shifts"]!!.jsonArray.size)
         database.close()
@@ -64,7 +64,7 @@ class SchedulingApiTest {
     }
 
     @Test
-    fun `assignment conflicts return scheduling conflict and invalid limit is rejected`() = testApplication {
+    fun `invalid recommendation limit is rejected`() = testApplication {
         val path = Files.createTempFile("shiftplan-schedule", ".db")
         val database = SqliteDatabase(path)
         application { module(database) }
@@ -111,7 +111,7 @@ class SchedulingApiTest {
         val employee = Json.decodeFromString<Employee>(created.bodyAsText())
         post("/api/v1/employees/${employee.id.value}/availability") {
             contentType(ContentType.Application.Json)
-            setBody("""{"startsAt":"2026-12-14T09:00:00Z","endsAt":"2026-12-14T13:00:00Z"}""")
+            setBody("""{"startsAt":"2099-01-05T09:00:00Z","endsAt":"2099-01-05T13:00:00Z"}""")
         }
         return employee
     }
@@ -125,6 +125,6 @@ class SchedulingApiTest {
     }
 
     private fun shiftBody() =
-        """{"requiredRoleId":"barista","startsAt":"2026-12-14T09:00:00Z",""" +
-            """"endsAt":"2026-12-14T13:00:00Z","requiredHeadcount":1}"""
+        """{"requiredRoleId":"barista","startsAt":"2099-01-05T09:00:00Z",""" +
+            """"endsAt":"2099-01-05T13:00:00Z","requiredHeadcount":1}"""
 }

@@ -35,9 +35,9 @@ jobs:
         run: node scripts/release.mjs check
       - name: Test release failure paths
         run: node --test scripts/release.test.mjs
-      - name: Grant wrapper permission
+      - name: Verify wrapper permission
         if: runner.os == 'Linux'
-        run: chmod +x gradlew
+        run: test -x gradlew
       - name: Verify on Linux
         if: runner.os == 'Linux'
         run: ./gradlew clean check build :client:installDist :server:installDist --no-daemon
@@ -51,9 +51,9 @@ jobs:
         run: node scripts/acceptance.mjs
       - name: Verify Compose deployment and volume across recreation
         if: runner.os == 'Linux'
-        run: node scripts/acceptance.mjs --compose
+        run: node scripts/acceptance.mjs --compose --export-image
       - name: Stage distributions and verify checksums
-        run: node scripts/release.mjs stage
+        run: node scripts/release.mjs stage ${{ runner.os == 'Linux' && '--image' || '' }}
       - uses: actions/upload-artifact@v6
         if: runner.os == 'Linux' && github.event_name == 'push' && github.ref_type == 'tag'
         with:
@@ -100,8 +100,13 @@ jobs:
         with:
           name: verified-release
           path: build/release
-      - run: node scripts/release.mjs verify
+      - run: node scripts/release.mjs verify --image
       - run: cd build/release && sha256sum --check SHA256SUMS.txt
+      - name: Check the packaged server image
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          docker load -i "build/release/shiftplan-server-$version-image.tar"
+          docker image inspect "shiftplan-server:$version"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,7 +1,7 @@
 // Run from the repository root after building the distributions.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -59,6 +59,23 @@ function startContainer() {
     volume = data.Name
     containerId = id
     console.log('Healthy', id.slice(0, 12), info.Config.User, 'read-only root', volume)
+}
+
+function exportImage() {
+    mkdirSync('build', { recursive: true })
+    const tag = 'shiftplan-server:' + version
+    const path = 'build/shiftplan-server-' + version + '-image.tar'
+    const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
+    const id = docker('inspect', '--format', '{{.Image}}', containerId)
+    assert.match(id, /^sha256:[a-f0-9]{64}$/)
+    assert.equal(docker('image', 'ls', '-q', tag), '', 'Refusing to overwrite ' + tag)
+    docker('tag', id, tag)
+    try {
+        docker('image', 'save', '-o', path, tag)
+        console.log('Exported', tag, id, path)
+    } finally {
+        docker('image', 'rm', tag)
+    }
 }
 
 function unpack(name) {
@@ -206,6 +223,7 @@ try {
     for (const id of [a,b]) cli('employee delete ' + id)
     assert.deepEqual(cli('employee list'), [])
     assert.equal(operations.size, 22)
+    if (container && process.argv.includes('--export-image')) exportImage()
     console.log('PASS', process.platform, operations.size, 'operations')
 } finally {
     try {

@@ -8,8 +8,8 @@ import { test } from 'node:test'
 test('release gates reject mismatched tags, missing notes, incomplete or corrupted packages', t => {
     const cwd = mkdtempSync(join(tmpdir(), 'shiftplan-release-'))
     t.after(() => rmSync(cwd, { recursive: true, force: true }))
-    function run(mode, tag = 'v1.0.0') {
-        const result = spawnSync(process.execPath, [resolve('scripts/release.mjs'), mode], {
+    function run(mode, tag = 'v1.0.0', ...flags) {
+        const result = spawnSync(process.execPath, [resolve('scripts/release.mjs'), mode, ...flags], {
             cwd, encoding: 'utf8',
             env: { ...process.env, GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: tag }
         })
@@ -32,4 +32,11 @@ test('release gates reject mismatched tags, missing notes, incomplete or corrupt
     assert.equal(run('verify').status, 0)
     appendFileSync(join(cwd, 'build/release/server-1.0.0.zip'), 'changed')
     assert.equal(run('verify').status, 1)
+    const image = 'shiftplan-server-1.0.0-image.tar'
+    assert.equal(run('stage', undefined, '--image').status, 1)
+    writeFileSync(join(cwd, 'build', image), 'fixture')
+    assert.equal(run('stage', undefined, '--image').status, 0)
+    assert.equal(run('verify', undefined, '--image').status, 0)
+    appendFileSync(join(cwd, 'build/release', image), 'changed')
+    assert.equal(run('verify', undefined, '--image').status, 1)
 })

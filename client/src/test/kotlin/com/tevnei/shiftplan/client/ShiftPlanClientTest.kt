@@ -14,6 +14,8 @@ import com.tevnei.shiftplan.shared.UpdateEmployeeRequest
 import com.tevnei.shiftplan.shared.UpdateShiftRequest
 import com.tevnei.shiftplan.shared.UtcInstant
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,6 +35,31 @@ class ShiftPlanClientTest : HttpTestFixture() {
 
     @AfterEach
     fun closeClient() = client.close()
+
+    @Test
+    fun rejectsEmptyAndRelativeIdsBeforeSending() {
+        for (id in listOf("", ".", "..")) {
+            assertThrows<IllegalArgumentException> { runBlocking { client.employees.get(EmployeeId(id)) } }
+        }
+        assertEquals(0, calls.size)
+    }
+
+    @Test
+    fun unfilteredCallsResumeAfterSuspension() = runBlocking {
+        suspend fun <T> delayed(request: suspend () -> List<T>) {
+            val result = async(start = CoroutineStart.UNDISPATCHED) { request() }
+            assertEquals(false, result.isCompleted)
+            replies.add(200 to "[]")
+            assertEquals(emptyList<T>(), result.await())
+        }
+        delayed { client.employees.list() }
+        sent("GET /employees")
+        delayed { client.scheduling.assignments(week) }
+        sent("GET /assignments?weekStart=$week")
+        replies.add(200 to """{"weekStart":"$week","timeZone":"UTC","shifts":[]}""")
+        assertEquals("UTC", client.reports.weeklySchedule(week).timeZone)
+        sent("GET /reports/weekly-schedule?weekStart=$week")
+    }
 
     @Test
     fun employees() = runBlocking {

@@ -10,7 +10,7 @@ This document is normative for domain, server, and client work. Unless a later a
 
 ## Time and interval semantics
 
-- Transport timestamps are ISO-8601 UTC instants ending in `Z`, for example `2026-12-14T09:00:00Z`. Offset timestamps such as `+08:00` are rejected at the contract boundary. Timestamp precision for availability and shift boundaries is whole minutes; seconds and fractional seconds must be zero.
+- Transport timestamps use UTC years 0000 through 9999 and are ISO-8601 UTC instants ending in `Z`, for example `2026-12-14T09:00:00Z`. Offset timestamps such as `+08:00` are rejected at the contract boundary. Timestamp precision for availability and shift boundaries is whole minutes; seconds and fractional seconds must be zero.
 - Intervals are half-open: `[startsAt, endsAt)`. A valid interval has `startsAt < endsAt`. Two intervals that meet exactly at an endpoint do not overlap; an assignment ending at 12:00 does not conflict with one starting at 12:00.
 - Shifts may cross midnight. They may not cross the business week's boundary. A shift's start and end must fall within the same business week, where the end may equal the next Monday boundary only if the shift is treated as ending at that boundary; such a shift is assigned to the preceding week.
 - A week is the ISO week `[Monday 00:00, following Monday 00:00)` in the server-configured IANA business time zone. The time zone is a server setting (default `UTC`), not a client-selected scheduling rule. `weekStart` query values are ISO dates (`YYYY-MM-DD`) and must name that week's Monday. Resolve each local day boundary with the zone rules' `atStartOfDay` behavior (the earliest valid instant on that date); duration and overlap calculations use instants.
@@ -47,6 +47,10 @@ Ranks are one-based and contiguous after filtering. The `limit` is applied after
 - Updating an employee, availability interval, or shift must not invalidate a future confirmed assignment. Reducing a shift's headcount below its current confirmed assignment count is also invalid. The server rejects such a change with `SCHEDULING_CONFLICT`; it does not silently rewrite assignments. When replacing an assignment, exclude the assignment being replaced from the employee's workload and overlap calculations before validating the replacement.
 - Employee deletion is rejected while assignments reference the employee. Set `active` to `false` to prevent future assignments while preserving history.
 - Deactivating an employee prevents new assignments but does not cancel existing assignments. Availability and shift edits are checked against assignments whose shifts have not ended; historical assignments remain reportable.
+
+- Once a shift has a confirmation and its end is at or before server time, the shift and its assignments are read-only. The first confirmation on an ended shift remains possible for backfill after normal validation. It immediately locks all places, even if still under capacity. There is no correction or audit workflow.
+- A confirmed shift cannot be moved into the past. For an ongoing or future shift, changing the start, end or required role requires every assignee to be active. Deactivation and headcount-only edits may preserve existing places subject to all other checks.
+- Weekly hours include every active employee and inactive employees with at least one ended assignment in that week. Each included row sums all confirmed minutes for the week. The schedule retains all assignments regardless of employee status.
 
 ## Explicit v1 limitations
 

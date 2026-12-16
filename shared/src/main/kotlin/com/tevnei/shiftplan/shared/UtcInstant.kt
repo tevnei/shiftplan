@@ -16,6 +16,7 @@ import kotlinx.serialization.encoding.Encoder
 @JvmInline
 value class UtcInstant(val value: Instant) {
     init {
+        require(value in FIRST_MINUTE..LAST_MINUTE) { "UTC year must be 0000 through 9999" }
         require(value.nano == 0 && value.epochSecond % SECONDS_PER_MINUTE == 0L) {
             "UTC timestamps must have whole-minute precision"
         }
@@ -31,6 +32,8 @@ value class UtcInstant(val value: Instant) {
     override fun toString(): String = value.toString()
 }
 
+private val FIRST_MINUTE = Instant.parse("0000-01-01T00:00:00Z")
+private val LAST_MINUTE = Instant.parse("9999-12-31T23:59:00Z")
 private const val SECONDS_PER_MINUTE = 60L
 
 object UtcInstantSerializer : KSerializer<UtcInstant> {

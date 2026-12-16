@@ -71,7 +71,7 @@ docker compose -p shiftplan up --build --wait
 
 The [Phase 5 report](docs/phase5/README.md) records per-module JaCoCo instruction and branch gates, baseline and final counters, and JFR measurements. Each module's `check` depends on `jacocoTestCoverageVerification`. The CI matrix feeds the `ShiftPlan quality gates` status check. Run `sh gradlew :server:profileScheduling` followed by `node scripts/profile-summary.mjs local` with JAVA_HOME set to JDK 21 for a local scheduling profile.
 
-`check` runs JUnit 5, JaCoCo verification and Detekt. [VERSION](VERSION) sets the client and server versions. Only a matching version tag push can publish the verified TARs, ZIPs, SHA-256 manifest and [release notes](CHANGELOG.md) after both platforms pass. See the [Phase 6 evidence](docs/PHASE6.md).
+`check` runs JUnit 5, JaCoCo verification and Detekt. [VERSION](VERSION) sets the client and server versions. Only a matching version tag push can publish the verified [Docker image archive](docs/DEPLOYMENT.md#load-the-server-image), TARs, ZIPs, SHA-256 manifest and [release notes](CHANGELOG.md) after both platforms pass. See the [Phase 6 evidence](docs/PHASE6.md).
 
 ## Team responsibilities
 
@@ -80,6 +80,16 @@ The [Phase 5 report](docs/phase5/README.md) records per-module JaCoCo instructio
 - **zhouhangyu1234 (25%)**: CLI, HTTP communication, terminal interaction, client tests, and user guide.
 
 These percentages describe planned workload; actual contributions are determined by delivered work.
+
+## Technical references
+
+- Shared data and HTTP implementation use [Kotlin serialization](https://kotlinlang.org/docs/serialization.html), [Ktor content negotiation](https://ktor.io/docs/server-serialization.html), [Clikt](https://ajalt.github.io/clikt/) and [Xerial SQLite JDBC](https://github.com/xerial/sqlite-jdbc).
+- Build and analysis references include the [Gradle Application plugin](https://docs.gradle.org/8.14/userguide/application_plugin.html), [JUnit 5 guide](https://junit.org/junit5/docs/5.10.0/user-guide/), [JaCoCo counters](https://www.jacoco.org/jacoco/trunk/doc/counters.html), [Detekt](https://detekt.dev/) and [JDK 21 Flight Recorder](https://docs.oracle.com/en/java/javase/21/docs/specs/man/jfr.html).
+- Delivery uses [Docker image save](https://docs.docker.com/reference/cli/docker/image/save/) and [GitHub Actions](https://docs.github.com/en/actions). See the [workflow](.github/workflows/ci.yml) for the actual publication conditions.
+
+## Generative AI disclosure
+
+OpenAI Codex assisted with implementation, testing, profiling and optimization, release scripts and documentation. In Phase 6.1 it generated changes to shared timestamp validation, server scheduling and JSON handling, client and server tests, packaging and documentation. It ran local checks and corrected issues including a missing Kotlin import. The [development log](docs/DEVELOPMENT_LOG.md) distinguishes local evidence from remote runs. The user supplied the audit and remediation priorities. Individual authorship, understanding and independent human review require confirmation by the contributors. Automated checks do not establish those claims.
 
 ## Development records
 
