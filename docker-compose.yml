@@ -2,7 +2,18 @@ services:
   shiftplan-server:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${SHIFTPLAN_HOST_PORT:-8080}:8080"
     environment:
-      SHIFTPLAN_PORT: "8080"
+      SHIFTPLAN_TIME_ZONE: ${SHIFTPLAN_TIME_ZONE:-UTC}
+    volumes:
+      - sqlite-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  sqlite-data:
