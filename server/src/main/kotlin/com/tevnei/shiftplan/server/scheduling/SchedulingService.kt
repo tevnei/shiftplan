@@ -15,6 +15,7 @@ import com.tevnei.shiftplan.shared.CreateAssignmentRequest
 import com.tevnei.shiftplan.shared.EmployeeId
 import com.tevnei.shiftplan.shared.RecommendationRequest
 import com.tevnei.shiftplan.shared.RecommendationResponse
+import com.tevnei.shiftplan.shared.Shift
 import io.ktor.http.HttpStatusCode
 import java.sql.Connection
 import java.time.ZoneId
@@ -42,6 +43,7 @@ class SchedulingService(
         val context = snapshot(connection)
         val shift = context.shifts.firstOrNull { it.id.value == shiftId } ?: throw missing("Shift")
         val employee = context.employees.firstOrNull { it.id.value == employeeId } ?: throw missing("Employee")
+        ensureMutable(shift, context)
         validate(engine.validateAssignment(employee, shift, context).violations)
         Assignment(AssignmentId(UUID.randomUUID().toString()), shift.id, employee.id).also {
             repositories.assignments.save(connection, it)
@@ -54,6 +56,7 @@ class SchedulingService(
         val assignment = repositories.assignments.get(connection, id) ?: throw missing("Assignment")
         val shift = context.shifts.firstOrNull { it.id == assignment.shiftId } ?: throw missing("Shift")
         val employee = context.employees.firstOrNull { it.id == replacement } ?: throw missing("Employee")
+        ensureMutable(shift, context)
         validate(engine.validateReplacement(id.value, employee, shift, context).violations)
         assignment.copy(employeeId = employee.id).also { repositories.assignments.replace(connection, it) }
     }
@@ -61,6 +64,8 @@ class SchedulingService(
     fun cancel(id: AssignmentId) = database.transaction { connection ->
         val context = snapshot(connection)
         if (!engine.validateCancellation(id.value, context).isValid) throw missing("Assignment")
+        val assignment = context.assignments.first { it.id == id }
+        ensureMutable(context.shifts.first { it.id == assignment.shiftId }, context)
         repositories.assignments.delete(connection, id)
     }
 
@@ -88,4 +93,14 @@ private fun validate(violations: Set<SchedulingViolation>) {
         HttpStatusCode.Conflict, ApiErrorCode.SCHEDULING_CONFLICT, "The scheduling rules prevent this operation.",
         listOf(ApiErrorDetail("employeeId", violations.joinToString())),
     )
+}
+
+internal fun ensureMutable(shift: Shift, context: SchedulingContext) {
+    if (shift.endsAt.value <= java.time.Instant.now() && context.assignments.any { it.shiftId == shift.id }) {
+        throw ApiFailure(
+            HttpStatusCode.Conflict, ApiErrorCode.SCHEDULING_CONFLICT,
+            "An ended shift with confirmed assignments is read-only.",
+            listOf(ApiErrorDetail("shiftId", "HISTORICAL_ASSIGNMENT")),
+        )
+    }
 }

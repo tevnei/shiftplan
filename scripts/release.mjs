@@ -25,6 +25,11 @@ for (const module of ['client', 'server']) {
     }
 }
 
+if (process.argv.includes('--image')) {
+    const image = 'shiftplan-server-' + version + '-image.tar'
+    sources.set(image, join('build', image))
+}
+
 function manifest() {
     return [...sources.keys(), 'RELEASE_NOTES.md'].map(file => {
         const bytes = readFileSync(join(output, file))

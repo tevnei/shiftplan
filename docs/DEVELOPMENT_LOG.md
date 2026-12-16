@@ -1,5 +1,15 @@
 # ShiftPlan development log
 
+## 2026-12-16 - Phase 6.1, v1.0.1 candidate - OpenAI Codex on fix/final-compliance
+
+- Applied the supplied audit to shared UTC bounds, server transactional edit and assignment checks, historical hours, JSON parsing and SLF4J logging. Updated contracts, module guides, README references and AI disclosure. The chosen backfill policy locks an ended shift on first confirmation. This limits multi-person backfill. No historical data was rewritten.
+- Added server HTTP regressions and client default-argument, coroutine suspension and path validation tests. Corrected a missing Shift import after the first compile failed. `gradlew.bat :server:check --console=plain --continue` then passed.
+- Windows, OpenJDK 21.0.2. Three consecutive runs of `gradlew.bat clean check build --rerun-tasks --no-build-cache --console=plain --continue` passed in 39, 36 and 39 seconds with 38 tasks executed each. Final JUnit XML counted 91 tests (13 shared, 14 domain, 31 server, 33 client), zero failures, errors or skips. Detekt and all JaCoCo gates passed unchanged. Instruction counts were identical across runs (shared 2348/2591, domain 1106/1120, server 5964/6363, client 4662/4726). Client reached 98.646% against 98.201%, with final branch coverage 107/124. The historical CI failure's exact cause remains unproven.
+- `node scripts/acceptance.mjs` in TAR, `--zip` and `--compose --export-image` modes passed 22/22 each, including concurrent 201/409, outage handling and restart persistence. Compose recreated a healthy non-root, read-only container on the same volume. The exported Linux amd64 image reloaded via `docker load` with the same ID `sha256:e2b2998e61e1f34b0959240278bca3aa1ebf950ca7ef12e5731893eb111b49bf`.
+- `node --test scripts/release.test.mjs` and `node scripts/release.mjs` with `check`, `stage --image` and `verify --image` passed. Preserved previous staging in build/release-1.0.0. The seven candidate assets include the Docker archive covered by SHA-256. Git index records gradlew mode 100755.
+- Local preparation only. Hosted Linux/Windows CI and publication have not run for this candidate. Review contract changes with owners. The audit's branch protection limitation, missing PR #18 approval, Board status, assessor access, final report and individual declarations remain separate handoffs. No historical review, meeting or human sign-off is inferred.
+
+
 ## 2026-12-16 — tevnei — Phase 6 release engineering (#7)
 
 - Recovered the in-progress Gradle, VERSION, Dockerfile and Compose work on feature/release-engineering. Confirmed a successful earlier 38-task build and reused the pinned JRE image. Tightened the Docker context and version handling. Added ZIP and Compose acceptance modes, release staging and rejection tests, changelog, deployment instructions and a gated tag workflow that publishes the verified artifacts without rebuilding them.

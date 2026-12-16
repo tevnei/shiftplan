@@ -75,6 +75,7 @@ class ServerAcceptanceTest {
     fun `invalid filters ranges and week formats are rejected`() = scenario {
         val employee = worker("A")
         val paths = listOf(
+            "$SHIFTS?from=9999-12-31T00:00:00Z&to=%2B10000-01-01T00:00:00Z",
             "$STAFF?active=no", "$STAFF?roleId=Cook", SHIFTS, "$SHIFTS?from=bad&to=bad",
             "$SHIFTS${RANGE.replace("10:", "09:")}", "$STAFF/$employee/availability${RANGE.replace("10:", "09:")}",
             JOBS, "$JOBS?weekStart=bad", "$JOBS?weekStart=-0001-01-01", "$JOBS?weekStart=%2B10000-01-01",
@@ -361,6 +362,55 @@ class ServerAcceptanceTest {
         val updated = get(path).decode<Employee>()
         assertEquals("New", updated.displayName)
         assertEquals(emptySet<String>(), updated.roleIds)
+    }
+
+    @Test
+    fun `ended confirmations lock shift and reported hours`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        for (id in listOf(a, b)) {
+            create<Availability>("$STAFF/$id/availability", "{${WINDOW.replace("2099", "2019")}}")
+        }
+        val old = create<Shift>(SHIFTS, SHIFT.replace("2099", "2019").replace(":1}", ":2}"))
+        val id = old.id.value
+        val confirmed = create<Assignment>(JOBS, job(id, a))
+        val path = "$JOBS/${confirmed.id.value}"
+        edit("$SHIFTS/$id", """{"requiredRoleId":"pilot","endsAt":"2019-01-05T21:00:00Z"}""").conflict()
+        edit(path, """{"employeeId":"$b"}""").conflict()
+        delete(path).conflict()
+        send(JOBS, job(id, b)).conflict()
+        edit("$STAFF/$a", """{"active":false}""").decode<Employee>()
+        edit("$SHIFTS/$id", "{$WINDOW}").conflict()
+        assertEquals(old, get("$SHIFTS/$id").decode<Shift>())
+        assertEquals(emptyList<Assignment>(), get("$JOBS$WEEK").decode<List<Assignment>>())
+        val hours = get("$REPORTS/weekly-hours?weekStart=2018-12-31").decode<WeeklyHoursResponse>()
+        assertEquals(60, hours.employees.single { it.employeeId.value == a }.assignedMinutes)
+    }
+
+    @Test
+    fun `inactive worker cannot be retimed within availability`() = scenario {
+        val a = worker("A")
+        val id = create<Shift>(SHIFTS, SHIFT).id.value
+        create<Assignment>(JOBS, job(id, a))
+        edit("$STAFF/$a", """{"active":false}""").decode<Employee>()
+        edit("$SHIFTS/$id", """{"startsAt":"2099-01-05T09:15:00Z"}""").conflict()
+        edit("$SHIFTS/$id", """{"requiredHeadcount":2}""").decode<Shift>()
+    }
+
+    @Test
+    fun `malformed and out of contract bodies never persist`() = scenario {
+        val valid = """{"displayName":"Ava","roleIds":["cook"],"maxWeeklyMinutes":60}"""
+        listOf(
+            valid.replace("\"displayName\"", "displayName"),
+            valid.replace("\"Ava\"", "Ava"),
+            valid.replace("}", ""","extra":1}"""),
+            valid.replace("}", ",}"),
+            "{}",
+        ).forEach { send(STAFF, it).invalid() }
+        assertEquals(emptyList<Employee>(), get(STAFF).decode<List<Employee>>())
+        for (date in listOf("+10000-01-05", "-0001-01-05", "2099-02-29")) {
+            send(SHIFTS, SHIFT.replace("2099-01-05", date)).invalid()
+        }
     }
 
     @Test

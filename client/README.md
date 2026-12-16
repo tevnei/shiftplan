@@ -49,6 +49,8 @@ $assignment = & $cli --json schedule confirm $shift.id $employee.id | ConvertFro
 
 Expect one of two places filled, 240 assigned minutes for Ava and one open place. Recommendations reserve nothing. The server checks eligibility again on confirmation and replacement. To replace Ava, first create another eligible employee and availability covering the shift. Run `schedule replace` with the assignment ID and the new employee ID. A successful replacement retains the assignment ID.
 
+Finish this example before the shift ends. Once an ended shift has a confirmation, editing it, adding another confirmation, replacing or cancelling returns exit code 4. Deactivation preserves existing assignments and prevents retiming them or changing their role.
+
 To remove only the records created above, cancel the assignment before deleting the shift or employee. These operations take effect immediately.
 
 ```powershell
@@ -84,7 +86,7 @@ Append these arguments to the launcher. Uppercase words are placeholders. Bracke
 | `schedule replace ASSIGNMENT_ID NEW_EMPLOYEE_ID` | Change the assignee atomically. |
 | `schedule cancel ASSIGNMENT_ID` | Delete one assignment. |
 | `report weekly-schedule WEEK` | Show shifts, filled places and employee IDs. |
-| `report weekly-hours WEEK` | Show confirmed time per active employee, including zero. |
+| `report weekly-hours WEEK` | Include active employees (even at zero) and inactive employees with ended work that week. |
 | `report unfilled-shifts WEEK` | Show remaining places and their total. |
 
 Use UUIDs returned by the server. Roles are lowercase slugs such as `line-cook`. Weekly limits are 1–2400 minutes. Use `true` or `false` for BOOL. Updates require at least one field. Omitted fields stay unchanged.

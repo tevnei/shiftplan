@@ -42,13 +42,16 @@ internal class ScheduleReportService(
     fun weeklyHours(weekStart: LocalDate): WeeklyHoursResponse = repositories.database.read {
         val (start, end) = weekBounds(weekStart)
         val shifts = repositories.shifts.all().associateBy { it.id }
+        val ended = mutableSetOf<EmployeeId>()
+        val now = java.time.Instant.now()
         val minutes = repositories.assignments.all().mapNotNull { assignment ->
             shifts[assignment.shiftId]?.takeIf { it.startsAt.value >= start && it.startsAt.value < end }
                 ?.let {
+                    if (it.endsAt.value <= now) ended.add(assignment.employeeId)
                     assignment.employeeId to Duration.between(it.startsAt.value, it.endsAt.value).toMinutes().toInt()
                 }
         }.groupBy({ it.first }, { it.second }).mapValues { (_, values) -> values.sum() }
-        val employees = repositories.employees.all().filter { it.active }
+        val employees = repositories.employees.all().filter { it.active || it.id in ended }
             .map { EmployeeHours(it.id, minutes[it.id] ?: 0) }
         WeeklyHoursResponse(weekStart.toString(), zone.id, employees)
     }

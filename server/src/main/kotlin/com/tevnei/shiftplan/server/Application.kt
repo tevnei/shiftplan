@@ -62,7 +62,13 @@ fun Application.module(
     val scheduling = SchedulingService(database, repositories, zone = zone)
     val reports = ScheduleReportService(repositories, zone)
     val editGuard = SchedulingEditGuard(database, repositories, SchedulingEngine(), zone)
-    install(ContentNegotiation) { json() }
+    install(ContentNegotiation) {
+        json(kotlinx.serialization.json.Json {
+            isLenient = false
+            ignoreUnknownKeys = false
+            encodeDefaults = true
+        })
+    }
     install(StatusPages) {
         exception<ApiFailure> { call, failure -> call.respondFailure(failure) }
         exception<BadRequestException> { call, _ -> call.respondFailure(invalidRequest("Invalid request body.")) }
@@ -73,7 +79,7 @@ fun Application.module(
         status(HttpStatusCode.UnsupportedMediaType, HttpStatusCode.MethodNotAllowed) { call, status ->
             call.respondFailure(ApiFailure(status, ApiErrorCode.INVALID_REQUEST, status.description))
         }
-        exception<Throwable> { call, _ -> call.respondUnexpected() }
+        exception<Throwable> { call, error -> call.respondUnexpected(error) }
     }
     routing {
         get("/health") { call.respond(HealthResponse("ok", "shiftplan-server")) }

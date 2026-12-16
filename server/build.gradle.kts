@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    runtimeOnly("org.slf4j:slf4j-jdk14:2.0.17")
     implementation(project(":shared"))
     implementation(project(":domain"))
     implementation("io.ktor:ktor-server-core-jvm:3.2.3")

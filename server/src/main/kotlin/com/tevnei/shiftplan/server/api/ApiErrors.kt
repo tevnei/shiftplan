@@ -5,6 +5,7 @@ import com.tevnei.shiftplan.shared.ApiErrorDetail
 import com.tevnei.shiftplan.shared.ApiErrorResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.log
 import io.ktor.server.response.respond
 import java.sql.SQLException
 import java.util.UUID
@@ -16,14 +17,16 @@ internal suspend fun ApplicationCall.respondFailure(failure: ApiFailure) {
     )
 }
 
-internal suspend fun ApplicationCall.respondUnexpected() {
+internal suspend fun ApplicationCall.respondUnexpected(error: Throwable) {
+    val requestId = UUID.randomUUID().toString()
+    application.log.error("Internal error requestId={} type={}", requestId, error.javaClass.name)
     respond(
         HttpStatusCode.InternalServerError,
         ApiErrorResponse(
             ApiErrorCode.INTERNAL_ERROR,
             "An unexpected server error occurred.",
             emptyList(),
-            UUID.randomUUID().toString(),
+            requestId,
         ),
     )
 }

@@ -47,6 +47,8 @@ internal class SchedulingEditGuard(
         val context = snapshot(connection)
         validateWeek(updated)
         val original = context.shifts.first { it.id == updated.id }
+        ensureMutable(original, context)
+        ensureMutable(updated, context)
         val changed = context.copy(shifts = context.shifts.map { if (it.id == updated.id) updated else it })
         val assignments = context.assignments.filter { it.shiftId == updated.id }
         if (assignments.size > updated.requiredHeadcount) {
@@ -87,7 +89,10 @@ internal class SchedulingEditGuard(
             val shift = changed.shifts.first { it.id == assignment.shiftId }
             val wasUpcoming = original?.id == shift.id && original.endsAt.value > now
             if (wasUpcoming || shift.endsAt.value > now) {
-                ensureValid(engine.validateAssignment(employee, shift, changed, assignment.id.value).violations)
+                val violations = engine.validateAssignment(employee, shift, changed, assignment.id.value).violations
+                val reassigned = original?.id == shift.id &&
+                    original.copy(requiredHeadcount = shift.requiredHeadcount) != shift
+                ensureValid(violations, reassigned)
             }
         }
     }
@@ -97,9 +102,9 @@ internal class SchedulingEditGuard(
         repositories.shifts.all(connection), repositories.assignments.all(connection), zone,
     )
 
-    private fun ensureValid(violations: Set<SchedulingViolation>) {
+    private fun ensureValid(violations: Set<SchedulingViolation>, reassigned: Boolean) {
         // Deactivation blocks new assignments but preserves existing ones.
-        val conflicts = violations - SchedulingViolation.EMPLOYEE_INACTIVE
+        val conflicts = if (reassigned) violations else violations - SchedulingViolation.EMPLOYEE_INACTIVE
         if (conflicts.isNotEmpty()) fail("assignment", conflicts.joinToString())
     }
 
