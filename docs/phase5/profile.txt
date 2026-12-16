@@ -1,0 +1,48 @@
+before
+domain median ms/call 36.43261
+sqlite median ms/call 8.17534
+service median ms/call 45.03256
+Execution samples 250 by nearest project frame
+44 com.tevnei.shiftplan.domain.AssignmentValidator.validateAssignment
+43 com.tevnei.shiftplan.domain.AssignmentValidator.validateAssignmentConflicts
+33 com.tevnei.shiftplan.domain.AssignmentValidator.validateWeeklyLimit
+23 com.tevnei.shiftplan.domain.SchedulingEngine.assignedMinutesInWeek
+18 com.tevnei.shiftplan.domain.AssignmentValidator.isFullyAvailable$lambda$0
+14 com.tevnei.shiftplan.domain.AssignmentValidator.validateShiftCapacity
+14 com.tevnei.shiftplan.domain.AssignmentValidator.validateEmployee
+10 com.tevnei.shiftplan.domain.AssignmentValidator$$Lambda+0x000001b22d123cc0.126234454.invoke
+10 com.tevnei.shiftplan.domain.AssignmentValidator$$Lambda+0x000001b22d1267e8.872306601.invoke
+8 com.tevnei.shiftplan.server.persistence.RepositoriesKt.availability
+8 com.tevnei.shiftplan.domain.SchedulingEngine$$Lambda+0x000001b22d127050.1638435724.invoke
+7 com.tevnei.shiftplan.domain.AssignmentValidator.isFullyAvailable
+3 com.tevnei.shiftplan.domain.SchedulingEngine.recommend
+2 com.tevnei.shiftplan.server.persistence.RepositoriesKt.employee
+2 com.tevnei.shiftplan.server.persistence.RepositoriesKt.assignment
+2 com.tevnei.shiftplan.server.persistence.AvailabilityRepository.all
+2 com.tevnei.shiftplan.domain.SchedulingEngine.assignedMinutesInWeek$lambda$2
+2 com.tevnei.shiftplan.domain.AssignmentValidator.isFullyAvailable$lambda$2
+1 com.tevnei.shiftplan.server.SchedulingProfileKt.runProfile
+1 com.tevnei.shiftplan.shared.EmployeeId.equals-impl0
+1 com.tevnei.shiftplan.domain.BusinessWeekCalculator.weekForMonday
+1 com.tevnei.shiftplan.server.persistence.RepositoriesKt.shift
+1 com.tevnei.shiftplan.domain.AssignmentValidator.validateShiftPolicy
+
+after
+domain median ms/call 3.3094
+sqlite median ms/call 10.35298
+service median ms/call 10.52237
+Execution samples 36 by nearest project frame
+11 com.tevnei.shiftplan.server.persistence.RepositoriesKt.shift
+5 com.tevnei.shiftplan.server.persistence.RepositoriesKt.availability
+5 com.tevnei.shiftplan.server.persistence.RepositoriesKt.employee
+3 com.tevnei.shiftplan.domain.AssignmentValidator.validateAssignment
+2 com.tevnei.shiftplan.domain.SchedulingEngine.recommend
+2 com.tevnei.shiftplan.domain.SchedulingEngine.recommend$lambda$5
+1 com.tevnei.shiftplan.domain.AssignmentValidator.isFullyAvailable$lambda$0
+1 com.tevnei.shiftplan.server.persistence.AssignmentRepository.all
+1 com.tevnei.shiftplan.domain.AssignmentValidator.isFullyAvailable
+1 com.tevnei.shiftplan.domain.AssignmentValidator$$Lambda+0x0000028981127a10.423733503.invoke
+1 com.tevnei.shiftplan.domain.AssignmentCheckContext.<init>
+1 com.tevnei.shiftplan.domain.AssignmentValidator.validateWeeklyLimit
+1 com.tevnei.shiftplan.domain.SchedulingEngine$recommend$$inlined$compareBy$1.compare
+1 com.tevnei.shiftplan.domain.AssignmentValidator$$Lambda+0x0000028981127c30.584561912.invoke

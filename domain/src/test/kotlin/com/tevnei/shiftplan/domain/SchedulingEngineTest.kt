@@ -14,6 +14,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SchedulingEngineTest {
@@ -230,6 +231,66 @@ class SchedulingEngineTest {
 
         assertTrue(result.isValid)
         assertEquals(listOf(original), originalState)
+    }
+
+    @Test
+    fun `recommendation preserves global capacity and matches individual validation across weeks`() {
+        val staff = listOf(employee("a"), employee("b"), employee("c"), employee("d"))
+        val target = shift("target", "2026-12-14T09:00:00Z", "2026-12-14T10:00:00Z", 2)
+        val prior = shift("prior", "2026-12-13T23:00:00Z", "2026-12-14T00:00:00Z")
+        val earlier = shift("earlier", "2026-12-14T08:00:00Z", "2026-12-14T09:00:00Z")
+        val jobs = listOf(assignment("1", "a", "target"), assignment("2", "b", "earlier"),
+            assignment("3", "c", "prior"), assignment("4", "d", "overlap"))
+        val windows = staff.map { availability(it.id.value, prior.startsAt.toString(), target.endsAt.toString()) }
+        val overlap = target.copy(id = ShiftId("overlap"))
+        val state = context(staff, windows, listOf(prior, earlier, target, overlap), jobs)
+        val results = engine.recommend(target, state, staff.size)
+        assertEquals(staff.filter { validate(it, target, state).isValid }.map { it.id }.toSet(),
+            results.map { it.employeeId }.toSet())
+        assertEquals(listOf("c", "b"), results.map { it.employeeId.value })
+        assertEquals(listOf(0, 60), results.map { it.assignedMinutesInWeek })
+        assertTrue(engine.recommend(target.copy(requiredHeadcount = 1), state, 1).isEmpty())
+        for (limit in listOf(0, 101)) {
+            assertFailsWith<IllegalArgumentException> { engine.recommend(target, state, limit) }
+        }
+    }
+
+    @Test
+    fun `invalid capacity missing employee and weekly ceilings are independent violations`() {
+        val target = shift("s", "2026-12-14T09:00:00Z", "2026-12-14T10:00:00Z", 0)
+        val state = context(emptyList(), emptyList())
+        for (limit in listOf(0, 2401)) {
+            val worker = employee("a", maxWeeklyMinutes = limit)
+            val errors = validate(worker, target, state).violations
+            assertTrue(SchedulingViolation.EMPLOYEE_NOT_FOUND in errors)
+            assertTrue(SchedulingViolation.INVALID_SHIFT_CAPACITY in errors)
+            assertTrue(SchedulingViolation.INVALID_EMPLOYEE_WEEKLY_LIMIT in errors)
+        }
+    }
+
+    @Test
+    fun `inactive workers and empty shifts never qualify`() {
+        val worker = employee("a").copy(active = false)
+        val target = shift("s", "2026-12-14T08:00:00Z", "2026-12-14T09:00:00Z")
+        val window = availability("a", target.startsAt.toString(), target.endsAt.toString())
+        val state = context(listOf(worker), listOf(window))
+        val empty = target.copy(endsAt = target.startsAt)
+        assertEquals(setOf(SchedulingViolation.INVALID_SHIFT_INTERVAL), validate(worker, empty, state).violations)
+        assertEquals(setOf(SchedulingViolation.EMPLOYEE_INACTIVE), validate(worker, target, state).violations)
+        assertTrue(engine.recommend(target, state, 1).isEmpty())
+    }
+
+    @Test
+    fun `nested and touching windows never shorten or extend coverage spuriously`() {
+        val worker = employee("a")
+        val target = shift("s", "2026-12-14T08:00:00Z", "2026-12-14T11:00:00Z")
+        fun window(from: String, to: String) =
+            availability("a", "2026-12-14T${from}:00:00Z", "2026-12-14T${to}:00:00Z")
+        val windows = listOf(window("07", "08"), window("08", "10"), window("09", "10"),
+            window("11", "12"), window("10", "10"))
+        assertEquals(setOf(SchedulingViolation.AVAILABILITY_GAP),
+            validate(worker, target, context(listOf(worker), windows)).violations)
+        assertTrue(validate(worker, target, context(listOf(worker), windows + window("10", "11"))).isValid)
     }
 
     private fun validate(

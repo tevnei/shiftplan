@@ -160,12 +160,7 @@ private class AssignmentValidator(
         val assignedMinutes = context.schedulingContext.assignments.asSequence()
             .filter { it.employeeId == context.employee.id }
             .mapNotNull { shiftsById[it.shiftId] }
-            .filter {
-                businessWeekCalculator.businessWeek(
-                    it.startsAt.value,
-                    context.schedulingContext.businessTimeZone,
-                ) == context.businessWeek
-            }
+            .filter { it.startsAt.value in context.businessWeek.startsAt..<context.businessWeek.endsAt }
             .sumOf { Duration.between(it.startsAt.value, it.endsAt.value).toMinutes() }
         val requestedMinutes = Duration.between(
             context.requestedInterval.startsAt,
@@ -239,11 +234,22 @@ class SchedulingEngine {
         limit: Int,
     ): List<RecommendedEmployee> {
         require(limit in 1..MAX_RECOMMENDATION_LIMIT) { "limit must be between 1 and $MAX_RECOMMENDATION_LIMIT" }
+        // Capacity is global. All other eligibility and ranking inputs are per employee.
+        if (context.assignments.count { it.shiftId == shift.id } >= shift.requiredHeadcount) return emptyList()
+        val assignments = context.assignments.groupBy { it.employeeId }
+        val availability = context.availabilities.groupBy { it.employeeId }
+        val shifts = context.shifts.associateBy { it.id }
         return context.employees.asSequence()
-            .filter { candidate -> validateAssignment(candidate, shift, context).isValid }
-            .map { candidate ->
-                val minutes = assignedMinutesInWeek(candidate.id.value, shift, context)
-                candidate to minutes
+            .mapNotNull { candidate ->
+                val jobs = assignments[candidate.id].orEmpty()
+                val personal = context.copy(
+                    employees = listOf(candidate),
+                    assignments = jobs,
+                    availabilities = availability[candidate.id].orEmpty(),
+                    shifts = jobs.mapNotNull { shifts[it.shiftId] },
+                )
+                if (!validateAssignment(candidate, shift, personal).isValid) return@mapNotNull null
+                candidate to assignedMinutesInWeek(candidate.id.value, shift, personal)
             }
             .sortedWith(compareBy<Pair<Employee, Long>> { it.second }.thenBy { it.first.id.value })
             .take(limit)
@@ -285,7 +291,7 @@ class SchedulingEngine {
         return context.assignments.asSequence()
             .filter { it.employeeId.value == employeeId }
             .mapNotNull { shiftsById[it.shiftId] }
-            .filter { businessWeek(it.startsAt.value, context.businessTimeZone) == week }
+            .filter { it.startsAt.value in week.startsAt..<week.endsAt }
             .sumOf { Duration.between(it.startsAt.value, it.endsAt.value).toMinutes() }
     }
 

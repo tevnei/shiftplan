@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -56,10 +57,21 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  quality:
+    name: ShiftPlan quality gates
+    if: always()
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all platform checks
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: test "$BUILD_RESULT" = success
+
   release:
     name: Publish release distributions
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: quality
     runs-on: ubuntu-latest
     permissions:
       contents: write

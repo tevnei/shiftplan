@@ -55,7 +55,27 @@ subprojects {
         }
     }
 
-    tasks.matching { it.name == "check" }.configureEach { dependsOn("detekt") }
+    val (instructions, branches) = when (name) {
+        "shared", "server" -> "0.90" to "0.80"
+        "domain" -> "0.95" to "0.85"
+        "client" -> "0.98201" to "0.82258"
+        else -> error("Define coverage thresholds for $name")
+    }
+    tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+        dependsOn("jacocoTestReport")
+        violationRules {
+            for ((metric, floor) in mapOf("INSTRUCTION" to instructions, "BRANCH" to branches)) {
+                rule {
+                    limit {
+                        counter = metric
+                        value = "COVEREDRATIO"
+                        minimum = floor.toBigDecimal()
+                    }
+                }
+            }
+        }
+    }
+    tasks.named("check") { dependsOn("detekt", "jacocoTestCoverageVerification") }
 }
 
 tasks.register("jacocoRootReport") {
