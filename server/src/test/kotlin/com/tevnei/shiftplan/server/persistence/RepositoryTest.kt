@@ -63,6 +63,31 @@ class RepositoryTest {
             repositories.assignments.save(assignment)
             assertEquals(listOf(assignment), repositories.assignments.all())
             assertThrows(SQLException::class.java) { repositories.employees.delete(employee.id) }
+            val jobs = repositories.assignments
+            database.read { connection ->
+                assertEquals(listOf(assignment), jobs.forWeek(connection, shift.startsAt, shift.endsAt))
+                val nextDay = instant("2026-12-15T00:00:00Z")
+                assertEquals(emptyList<Assignment>(), jobs.forWeek(connection, shift.endsAt, nextDay))
+                assertThrows(IllegalStateException::class.java) {
+                    jobs.replace(connection, assignment.copy(id = AssignmentId("missing")))
+                }
+            }
+            assertEquals(listOf(availability), repositories.availabilities.all())
+            jobs.delete(assignment.id)
+            repositories.availabilities.delete(availability.id)
+            assertEquals(emptyList<Assignment>(), jobs.all())
+            assertEquals(emptyList<Availability>(), repositories.availabilities.all())
+        }
+        Files.deleteIfExists(path)
+    }
+
+    @Test
+    fun `nested transaction is rejected and connection remains usable`() {
+        val path = Files.createTempFile("nested", ".db")
+        SqliteDatabase(path).use { db ->
+            assertThrows(IllegalStateException::class.java) { db.transaction { db.transaction { } } }
+            assertEquals(true, db.read { it.autoCommit })
+            assertEquals(false, db.transaction { it.autoCommit })
         }
         Files.deleteIfExists(path)
     }

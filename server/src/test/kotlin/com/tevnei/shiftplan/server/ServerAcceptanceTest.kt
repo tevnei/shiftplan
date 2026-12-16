@@ -5,6 +5,8 @@ import com.tevnei.shiftplan.shared.ApiErrorResponse
 import com.tevnei.shiftplan.shared.Assignment
 import com.tevnei.shiftplan.shared.Availability
 import com.tevnei.shiftplan.shared.Employee
+import com.tevnei.shiftplan.shared.EmployeeId
+import com.tevnei.shiftplan.shared.HealthResponse
 import com.tevnei.shiftplan.shared.RecommendationResponse
 import com.tevnei.shiftplan.shared.Shift
 import com.tevnei.shiftplan.shared.UnfilledShiftsResponse
@@ -23,6 +25,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import io.ktor.server.request.ApplicationReceivePipeline
+import io.ktor.server.response.ApplicationSendPipeline
+import kotlinx.coroutines.delay
 import java.nio.file.Path
 import java.time.ZoneId
 import kotlinx.coroutines.async
@@ -37,6 +42,7 @@ import org.junit.jupiter.api.io.TempDir
 private const val STAFF = "/api/v1/employees"
 private const val SHIFTS = "/api/v1/shifts"
 private const val JOBS = "/api/v1/assignments"
+private const val ABSENT = "00000000-0000-0000-0000-000000000000"
 private const val REPORTS = "/api/v1/reports"
 private const val WEEK = "?weekStart=2099-01-05"
 private const val WINDOW = """"startsAt":"2099-01-05T09:00:00Z","endsAt":"2099-01-05T10:00:00Z""""
@@ -65,13 +71,150 @@ class ServerAcceptanceTest {
         assertEquals(false, error.details.any { it.message.contains("com.tevnei") })
     }
 
+    @Test
+    fun `invalid filters ranges and week formats are rejected`() = scenario {
+        val employee = worker("A")
+        val paths = listOf(
+            "$STAFF?active=no", "$STAFF?roleId=Cook", SHIFTS, "$SHIFTS?from=bad&to=bad",
+            "$SHIFTS${RANGE.replace("10:", "09:")}", "$STAFF/$employee/availability${RANGE.replace("10:", "09:")}",
+            JOBS, "$JOBS?weekStart=bad", "$JOBS?weekStart=-0001-01-01", "$JOBS?weekStart=%2B10000-01-01",
+            "$JOBS$WEEK&employeeId=bad",
+        )
+        paths.forEach { get(it).invalid() }
+        assertEquals(emptyList<Employee>(), get("$STAFF?active=false").decode<List<Employee>>())
+        assertEquals(emptyList<Employee>(), get("$STAFF?roleId=baker").decode<List<Employee>>())
+        assertEquals(employee, get(STAFF).decode<List<Employee>>().single().id.value)
+    }
+
+    @Test
+    fun `empty patches and invalid field boundaries cannot change stored resources`() = scenario {
+        val worker = worker("A")
+        val path = "$STAFF/$worker"
+        val base = "$path/availability"
+        val window = get("$base$RANGE").decode<List<Availability>>().single()
+        val shift = create<Shift>(SHIFTS, SHIFT)
+        val resource = "$SHIFTS/${shift.id.value}"
+        for (patch in listOf("{}", """{"maxWeeklyMinutes":0}""", """{"maxWeeklyMinutes":2401}""",
+            """{"roleIds":["Bad"]}""")) {
+            edit(path, patch).invalid()
+        }
+        edit(resource, "{}").invalid()
+        edit(resource, """{"requiredHeadcount":0}""").invalid()
+        val interval = "$base/${window.id.value}"
+        edit(interval, "{}").invalid()
+        edit(interval, """{"endsAt":"2099-01-05T09:00:00Z"}""").invalid()
+        assertEquals(window, edit(interval, "{$WINDOW}").decode<Availability>())
+        assertEquals(shift, get(resource).decode<Shift>())
+        assertEquals("A", get(path).decode<Employee>().displayName)
+    }
+
+    @Test
+    fun `missing resources cannot be edited deleted or assigned`() = scenario {
+        val a = worker("A")
+        val s = create<Shift>(SHIFTS, SHIFT).id.value
+        val path = "$STAFF/$ABSENT"
+        val base = "$STAFF/$a/availability"
+        listOf(
+            get("$SHIFTS/$ABSENT"), get("$path/availability$RANGE"), send("$path/availability", "{$WINDOW}"),
+            edit(path, """{"active":false}"""), edit("$base/$ABSENT", "{$WINDOW}"), delete("$base/$ABSENT"),
+            edit("$SHIFTS/$ABSENT", SHIFT), delete(path), delete("$SHIFTS/$ABSENT"),
+            send("/api/v1/scheduling/recommendations", """{"shiftId":"$ABSENT"}"""),
+            send(JOBS, job(ABSENT, a)), send(JOBS, job(s, ABSENT)),
+            edit("$JOBS/$ABSENT", """{"employeeId":"$a"}"""),
+        ).forEach { it.failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND") }
+        val original = create<Assignment>(JOBS, job(s, a))
+        edit("$JOBS/${original.id.value}", """{"employeeId":"$ABSENT"}""")
+            .failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+        assertEquals(listOf(original), get("$JOBS$WEEK").decode<List<Assignment>>())
+    }
+
+    @Test
+    fun `next Monday is exclusive and replacement transfers only the current week`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        val current = create<Shift>(SHIFTS, SHIFT)
+        val nextWindow = WINDOW.replace("05T09", "11T16").replace("05T10", "11T17")
+        val next = create<Shift>(SHIFTS, SHIFT.replace(WINDOW, nextWindow))
+        create<Availability>("$STAFF/$a/availability", "{$nextWindow}")
+        val future = create<Assignment>(JOBS, job(next.id.value, a))
+        val original = create<Assignment>(JOBS, job(current.id.value, a))
+        val path = "$JOBS/${original.id.value}"
+        val changed = edit(path, """{"employeeId":"$b"}""").decode<Assignment>()
+        assertEquals(original.copy(employeeId = EmployeeId(b)), changed)
+        assertEquals(listOf(changed), get("$JOBS$WEEK").decode<List<Assignment>>())
+        assertEquals(listOf(future), get("$JOBS?weekStart=2099-01-12").decode<List<Assignment>>())
+        val schedule = get("$REPORTS/weekly-schedule$WEEK").decode<WeeklyScheduleResponse>()
+        assertEquals(current, schedule.shifts.single().shift)
+        val hours = get("$REPORTS/weekly-hours$WEEK").decode<WeeklyHoursResponse>().employees
+        assertEquals(mapOf(a to 0, b to 60), hours.associate { it.employeeId.value to it.assignedMinutes })
+        assertEquals(0, get("$REPORTS/unfilled-shifts$WEEK").decode<UnfilledShiftsResponse>().shifts.size)
+        send("/api/v1/scheduling/recommendations", """{"shiftId":"${current.id.value}","limit":101}""").invalid()
+    }
+
+    @Test
+    fun `availability patch respects ownership and omitted start before deleting employee`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        val path = "$STAFF/$a/availability"
+        val original = get("$path$RANGE").decode<List<Availability>>().single()
+        val id = original.id.value
+        val patch = """{"endsAt":"2099-01-05T11:00:00Z"}"""
+        edit("$STAFF/$b/availability/$id", patch).failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+        val updated = edit("$path/$id", patch).decode<Availability>()
+        assertEquals(original.startsAt, updated.startsAt)
+        assertEquals("2099-01-05T11:00:00Z", updated.endsAt.toString())
+        assertEquals(HttpStatusCode.NoContent, delete("$STAFF/$a").status)
+        get("$path$RANGE").failure(HttpStatusCode.NotFound, "RESOURCE_NOT_FOUND")
+    }
+
+    @Test
+    fun `reports isolate weeks workers and vacancies after edits`() = scenario {
+        val a = worker("A")
+        val b = worker("B")
+        val shift = create<Shift>(SHIFTS, SHIFT)
+        val old = create<Shift>(SHIFTS, SHIFT.replace("2099", "2019"))
+        val base = "$STAFF/$a/availability"
+        val window = create<Availability>(base, "{${WINDOW.replace("2099", "2019")}}")
+        create<Assignment>(JOBS, job(old.id.value, a))
+        val current = create<Assignment>(JOBS, job(shift.id.value, a))
+        assertEquals(HttpStatusCode.NoContent, delete("$base/${window.id.value}").status)
+        val change = """{"requiredHeadcount":2}"""
+        val path = "$SHIFTS/${shift.id.value}"
+        assertEquals(2, edit(path, change).decode<Shift>().requiredHeadcount)
+        create<Assignment>(JOBS, job(shift.id.value, b))
+        assertEquals(listOf(current), get("$JOBS$WEEK&employeeId=$a").decode<List<Assignment>>())
+        assertEquals(1, get("$REPORTS/weekly-schedule$WEEK").decode<WeeklyScheduleResponse>().shifts.size)
+        assertEquals(0, get("$REPORTS/unfilled-shifts$WEEK").decode<UnfilledShiftsResponse>().shifts.size)
+        edit("$STAFF/$b", """{"active":false}""").decode<Employee>()
+        val hours = get("$REPORTS/weekly-hours$WEEK").decode<WeeklyHoursResponse>().employees.single()
+        assertEquals(a, hours.employeeId.value)
+        assertEquals(60, hours.assignedMinutes)
+    }
+
     private fun scenario(block: suspend HttpClient.() -> Unit) {
         SqliteDatabase(directory.resolve("test.db")).use { db ->
             testApplication {
-                application { module(db, ZoneId.of("Asia/Shanghai")) }
+                application {
+                    module(db, ZoneId.of("Asia/Shanghai"))
+                    // Exercise asynchronous body delivery and response backpressure in the test host.
+                    receivePipeline.intercept(ApplicationReceivePipeline.Before) { delay(1) }
+                    sendPipeline.intercept(ApplicationSendPipeline.Before) { delay(1) }
+                }
                 client.block()
             }
         }
+    }
+
+    @Test
+    fun `health and availability filtering survive asynchronous delivery`() = scenario {
+        assertEquals("ok", get("/health").decode<HealthResponse>().status)
+        val path = "$STAFF/${worker("A")}/availability"
+        val later = WINDOW.replace("10:", "11:").replace("09:", "10:")
+        val earlier = WINDOW.replace("09:", "08:").replace("10:", "09:")
+        create<Availability>(path, "{$later}")
+        create<Availability>(path, "{$earlier}")
+        val match = get("$path$RANGE").decode<List<Availability>>().single()
+        assertEquals("2099-01-05T09:00:00Z", match.startsAt.toString())
     }
 
     @Test
@@ -264,6 +407,8 @@ private suspend inline fun <reified T> HttpResponse.decode(expected: HttpStatusC
 }
 
 private suspend fun HttpResponse.conflict() = failure(HttpStatusCode.Conflict, "SCHEDULING_CONFLICT")
+
+private suspend fun HttpResponse.invalid() = failure(HttpStatusCode.BadRequest, "INVALID_REQUEST")
 
 private suspend fun HttpResponse.failure(expected: HttpStatusCode, code: String) {
     assertEquals(code, decode<ApiErrorResponse>(expected).code.name)

@@ -1,5 +1,12 @@
 # ShiftPlan development log
 
+## 2026-12-15 — tevnei — Phase 5 quality gates and performance profiling (#4, #6)
+
+- Measured baseline a7423fd, added 20 Shared, Domain and Server tests and wired module JaCoCo checks into Gradle and the Windows/Linux CI matrix. Added the aggregate ShiftPlan quality gates check. Client counters stayed unchanged. [Coverage, JFR evidence and reproduction](phase5/README.md).
+- Ran `gradlew.bat clean check build --rerun-tasks --no-build-cache --console=plain --continue` on JDK 21. Baseline passed. Intermediate runs failed a Detekt line-length check and Shared/Server coverage gates, then Server branch coverage alone at 79.25%. Corrected the line and added contract, asynchronous delivery, SQL failure and week-boundary tests. Final run passed all 38 tasks, 86 JUnit tests, four Detekt checks and all JaCoCo gates. Final instruction/branch percentages were Shared 90.895/85.393, Domain 98.750/96.154, Server 93.552/83.750 and Client 98.201/82.258.
+- Ran `gradlew.bat :server:profileScheduling -PprofileName=before` and the same task with `-PprofileName=after`, then `node scripts/profile-summary.mjs` with each recording name. Indexed per-employee recommendation inputs and reused business week bounds. Across seven rounds of the 400-worker case, service median fell from 45.03 to 10.52 ms per call. Separate SQLite snapshot median increased from 8.18 to 10.35 ms. No SQL changes.
+- `node scripts/acceptance.mjs` passed 22/22 packaged operations on Windows. Hosted Linux CI and remote required-check settings remain unverified. GitHub returned 404 for both issue lookups.
+
 ## 2026-12-15 — tevnei — Phase 4 system integration (#5)
 
 - Checked all four module dependencies and the 22 CLI/API operations. Fixed empty routing and media error responses, internal type names in malformed JSON errors and invalid server port fallback. Added server regression tests, LF wrapper policy, packaged acceptance script and Windows/Linux CI invocation. Updated running and contract documentation without changing DTOs or business rules.

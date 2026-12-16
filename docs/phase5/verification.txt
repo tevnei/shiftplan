@@ -1,0 +1,135 @@
+Phase 5, Windows JDK 21.0.2, JaCoCo 0.8.13
+gradlew.bat clean check build --rerun-tasks --no-build-cache --console=plain --continue
+
+Baseline a7423fd, BUILD SUCCESSFUL in 1m 46s, 34 tasks executed
+module counter covered missed percent
+shared INSTRUCTION 1937 611 76.02
+shared BRANCH 90 88 50.562
+domain INSTRUCTION 973 48 95.299
+domain BRANCH 55 15 78.571
+server INSTRUCTION 5025 1163 81.206
+server BRANCH 227 173 56.75
+client INSTRUCTION 4641 85 98.201
+client BRANCH 102 22 82.258
+
+Intermediate verification failure (excerpt)
+   > Rule violated for bundle shared: instructions covered ratio is 0.86, but expected minimum is 0.90
+   > Rule violated for bundle server: instructions covered ratio is 0.84, but expected minimum is 0.90
+     Rule violated for bundle server: branches covered ratio is 0.69, but expected minimum is 0.80
+
+Final run
+module counter covered missed percent
+shared INSTRUCTION 2316 232 90.895
+shared BRANCH 152 26 85.393
+domain INSTRUCTION 1106 14 98.75
+domain BRANCH 75 3 96.154
+server INSTRUCTION 5789 399 93.552
+server BRANCH 335 65 83.75
+client INSTRUCTION 4641 85 98.201
+client BRANCH 102 22 82.258
+
+JUnit suite tests failures errors skipped
+CliAcceptanceTest 5 0 0 0
+ShiftPlanClientTest 8 0 0 0
+ShiftPlanCliTest 10 0 0 0
+TerminalOutputTest 8 0 0 0
+SchedulingEngineTest 14 0 0 0
+ApiCrudTest 4 0 0 0
+RepositoryTest 4 0 0 0
+SchedulingApiTest 3 0 0 0
+ServerAcceptanceTest 17 0 0 0
+ContractBoundaryTest 7 0 0 0
+SharedContractSerializationTest 6 0 0 0
+client Detekt 0
+domain Detekt 0
+server Detekt 0
+shared Detekt 0
+client-0.1.0-SNAPSHOT.tar A2120C820C14A9BCED8332869B53A46EF4A69067B4F4511F11C75FF317AA9CDF
+server-0.1.0-SNAPSHOT.tar DC34BE4518E90A36B723BC8CD76C4673A32A66E28A2E56F5BE8F047C961274E0
+
+> Task :detekt NO-SOURCE
+> Task :domain:clean
+> Task :domain:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :domain:processResources NO-SOURCE
+> Task :domain:processTestResources NO-SOURCE
+> Task :shared:clean
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :client:clean
+> Task :client:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :client:processResources NO-SOURCE
+> Task :client:processTestResources NO-SOURCE
+> Task :server:clean
+> Task :server:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :clean
+> Task :server:processResources NO-SOURCE
+> Task :server:processTestResources NO-SOURCE
+> Task :shared:processResources NO-SOURCE
+> Task :shared:processTestResources NO-SOURCE
+> Task :domain:detekt
+> Task :shared:detekt
+> Task :client:detekt
+> Task :server:detekt
+> Task :shared:compileKotlin
+> Task :shared:compileJava NO-SOURCE
+> Task :shared:classes UP-TO-DATE
+> Task :shared:jar
+> Task :shared:assemble
+> Task :shared:compileTestKotlin
+> Task :shared:compileTestJava NO-SOURCE
+> Task :shared:testClasses UP-TO-DATE
+> Task :domain:compileKotlin
+> Task :domain:compileJava NO-SOURCE
+> Task :domain:classes UP-TO-DATE
+> Task :domain:jar
+> Task :domain:assemble
+> Task :domain:compileTestKotlin
+> Task :domain:compileTestJava NO-SOURCE
+> Task :domain:testClasses UP-TO-DATE
+> Task :client:compileKotlin
+> Task :client:compileJava NO-SOURCE
+> Task :client:classes UP-TO-DATE
+> Task :client:jar
+> Task :client:startScripts
+> Task :client:distTar
+> Task :client:distZip
+> Task :client:assemble
+> Task :server:compileKotlin
+> Task :server:compileJava NO-SOURCE
+> Task :server:classes UP-TO-DATE
+> Task :server:jar
+> Task :shared:test
+> Task :client:compileTestKotlin
+> Task :client:compileTestJava NO-SOURCE
+> Task :client:testClasses UP-TO-DATE
+> Task :server:startScripts
+> Task :domain:test
+> Task :server:distTar
+> Task :domain:jacocoTestReport
+> Task :domain:jacocoTestCoverageVerification
+> Task :domain:check
+> Task :domain:build
+> Task :shared:jacocoTestReport
+> Task :shared:jacocoTestCoverageVerification
+> Task :shared:check
+> Task :shared:build
+> Task :server:distZip
+> Task :server:assemble
+> Task :server:compileTestKotlin
+> Task :server:compileTestJava NO-SOURCE
+> Task :server:testClasses UP-TO-DATE
+> Task :client:test
+> Task :client:jacocoTestReport
+> Task :client:jacocoTestCoverageVerification
+> Task :client:check
+> Task :client:build
+> Task :server:test
+> Task :server:jacocoTestReport
+> Task :jacocoRootReport
+> Task :server:jacocoTestCoverageVerification
+> Task :server:check
+> Task :server:build
+> Task :check
+> Task :build
+
+BUILD SUCCESSFUL in 40s
+38 actionable tasks: 38 executed

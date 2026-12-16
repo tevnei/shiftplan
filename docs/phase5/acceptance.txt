@@ -1,0 +1,53 @@
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+health {"status":"ok","service":"shiftplan-server"}
+employee get exit 1 INVALID_REQUEST
+unknown 404 RESOURCE_NOT_FOUND
+employees 415 INVALID_REQUEST
+shifts 400 INVALID_REQUEST
+employee create {"id":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","displayName":"Ava","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120}
+employee create {"id":"8a59c94e-d2e7-4e85-b70b-021256cb0fae","displayName":"Bo","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120}
+employee update {"id":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","displayName":"AvaChen","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120}
+employee get {"id":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","displayName":"AvaChen","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120}
+employee list [{"id":"8a59c94e-d2e7-4e85-b70b-021256cb0fae","displayName":"Bo","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120},{"id":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","displayName":"AvaChen","roleIds":["cook"],"active":true,"maxWeeklyMinutes":120}]
+availability create {"id":"0acdf842-375e-4216-bbb8-dfd2b431706c","employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z"}
+availability update {"id":"0acdf842-375e-4216-bbb8-dfd2b431706c","employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T19:00:00Z"}
+availability list [{"id":"0acdf842-375e-4216-bbb8-dfd2b431706c","employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T19:00:00Z"}]
+shift create {"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":1}
+shift update {"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":2}
+shift list [{"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":2}]
+shift get {"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":2}
+schedule recommend {"shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","candidates":[{"employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","assignedMinutesInWeek":0,"rank":1}]}
+schedule list []
+schedule confirm {"id":"19d961e6-5c8c-4878-95df-6fa313cd3d0f","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67"}
+schedule replace exit 4 SCHEDULING_CONFLICT
+availability update exit 4 SCHEDULING_CONFLICT
+employee update exit 4 SCHEDULING_CONFLICT
+shift update exit 4 SCHEDULING_CONFLICT
+availability delete exit 4 SCHEDULING_CONFLICT
+employee delete exit 4 RESOURCE_IN_USE
+shift delete exit 4 RESOURCE_IN_USE
+schedule list [{"id":"19d961e6-5c8c-4878-95df-6fa313cd3d0f","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67"}]
+availability create {"id":"e1f23fda-a37c-478c-bde8-9b29b5b5056b","employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z"}
+schedule replace {"id":"19d961e6-5c8c-4878-95df-6fa313cd3d0f","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae"}
+employee list exit 5 Cannot reach ShiftPlan
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+schedule list [{"id":"19d961e6-5c8c-4878-95df-6fa313cd3d0f","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae"}]
+report weekly-schedule {"weekStart":"2099-01-05","timeZone":"Asia/Shanghai","shifts":[{"shift":{"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":2},"assignments":[{"id":"19d961e6-5c8c-4878-95df-6fa313cd3d0f","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae"}]}]}
+report weekly-hours {"weekStart":"2099-01-05","timeZone":"Asia/Shanghai","employees":[{"employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae","assignedMinutes":120},{"employeeId":"e7f17bb6-98a2-4e60-a124-e4b546aefa67","assignedMinutes":0}]}
+report unfilled-shifts {"weekStart":"2099-01-05","timeZone":"Asia/Shanghai","shifts":[{"shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","unfilledHeadcount":1}]}
+schedule cancel {"message":"Cancelled assignment 19d961e6-5c8c-4878-95df-6fa313cd3d0f."}
+schedule cancel exit 3 RESOURCE_NOT_FOUND
+shift update {"id":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","requiredRoleId":"cook","startsAt":"2099-01-04T16:00:00Z","endsAt":"2099-01-04T18:00:00Z","requiredHeadcount":1}
+schedule list [{"id":"313ce848-e728-4573-bccd-3d7a8cf1d64a","shiftId":"f3ef10b6-f480-4119-9a3c-eea3f6c74dad","employeeId":"8a59c94e-d2e7-4e85-b70b-021256cb0fae"}]
+Concurrent confirmations [ 201, 409 ]
+schedule cancel {"message":"Cancelled assignment 313ce848-e728-4573-bccd-3d7a8cf1d64a."}
+shift delete {"message":"Deleted shift f3ef10b6-f480-4119-9a3c-eea3f6c74dad."}
+availability delete {"message":"Deleted availability 0acdf842-375e-4216-bbb8-dfd2b431706c."}
+employee delete {"message":"Deleted employee e7f17bb6-98a2-4e60-a124-e4b546aefa67."}
+employee delete {"message":"Deleted employee 8a59c94e-d2e7-4e85-b70b-021256cb0fae."}
+employee list []
+PASS win32 22 operations

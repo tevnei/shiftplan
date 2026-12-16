@@ -17,3 +17,13 @@ dependencies {
 }
 
 application { mainClass.set("com.tevnei.shiftplan.server.ApplicationKt") }
+
+tasks.register<JavaExec>("profileScheduling") {
+    group = "verification"
+    description = "Measure recommendation, SQLite reads and service calls with JFR"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.tevnei.shiftplan.server.SchedulingProfileKt")
+    jvmArgs("-Xms512m", "-Xmx512m", "-XX:+UseG1GC")
+    args(rootProject.layout.projectDirectory.dir(".gradle/profiles").asFile,
+        providers.gradleProperty("profileName").getOrElse("local"))
+}

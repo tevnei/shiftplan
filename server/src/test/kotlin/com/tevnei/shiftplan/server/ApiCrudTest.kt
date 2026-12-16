@@ -1,6 +1,8 @@
 package com.tevnei.shiftplan.server
 
 import com.tevnei.shiftplan.server.persistence.SqliteDatabase
+import com.tevnei.shiftplan.server.api.mapPersistenceFailure
+import com.tevnei.shiftplan.shared.ApiErrorCode
 import com.tevnei.shiftplan.shared.ApiErrorResponse
 import com.tevnei.shiftplan.shared.Employee
 import io.ktor.client.request.delete
@@ -14,12 +16,29 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import java.nio.file.Files
+import java.sql.SQLException
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 
 class ApiCrudTest {
+    @Test
+    fun `only constraint conflicts map to resource in use and storage messages stay private`() {
+        for (message in listOf("foreign key constraint failed", "UNIQUE constraint failed")) {
+            val error = mapPersistenceFailure(SQLException(message), "Employee")
+            assertEquals(HttpStatusCode.Conflict, error.status)
+            assertEquals(ApiErrorCode.RESOURCE_IN_USE, error.code)
+            assertEquals("Employee is referenced by another resource.", error.message)
+        }
+        for (exception in listOf(SQLException(), SQLException("private database path"))) {
+            val error = mapPersistenceFailure(exception, "Employee")
+            assertEquals(HttpStatusCode.InternalServerError, error.status)
+            assertEquals(ApiErrorCode.INTERNAL_ERROR, error.code)
+            assertEquals("An unexpected server error occurred.", error.message)
+        }
+    }
+
     @Test
     fun `employee create list patch and delete follow contract`() = testApplication {
         val path = Files.createTempFile("shiftplan-api", ".db")
