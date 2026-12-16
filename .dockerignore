@@ -1,8 +1,3 @@
-.git
-.gradle
-**/build
-.idea
-.kotlin
-*.db
-*.db-shm
-*.db-wal
+**
+!VERSION
+!server/build/distributions/server-*.tar

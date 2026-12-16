@@ -1,7 +1,8 @@
-// Run from the repository root after building both distTar archives.
+// Run from the repository root after building the distributions.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,10 @@ import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const windows = process.platform === 'win32'
+const container = process.argv.includes('--compose')
+const format = process.argv.includes('--zip') ? 'zip' : 'tar'
+const version = readFileSync('VERSION', 'utf8').trim()
+assert.match(version, /^\d+\.\d+\.\d+$/)
 const probe = createServer().listen(0, '127.0.0.1')
 await once(probe, 'listening')
 const port = String(probe.address().port)
@@ -19,18 +24,56 @@ const env = { ...process.env, SHIFTPLAN_DATABASE: join(cwd, 'test.db'),
     SHIFTPLAN_PORT: port, SHIFTPLAN_TIME_ZONE: 'Asia/Shanghai' }
 const operations = new Set()
 let server
+const project = 'shiftplan-test-' + randomUUID()
+let containerId
+let volume
+let started = false
+
+function compose(...args) {
+    return execFileSync('docker', ['compose', '-f', 'docker-compose.yml', '-p', project, ...args], {
+        env: { ...env, SHIFTPLAN_HOST_PORT: port }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']
+    }).trim()
+}
+
+function startContainer() {
+    if (!started) {
+        console.log('Temporary Compose project', project)
+        assert.equal(compose('ps', '-aq'), '')
+        started = true
+        compose('up', '--build', '--wait', '--wait-timeout', '120')
+    } else {
+        compose('up', '--no-build', '--force-recreate', '--wait', '--wait-timeout', '120')
+    }
+    const id = compose('ps', '-q', 'shiftplan-server')
+    assert.ok(id && id !== containerId)
+    const [info] = JSON.parse(execFileSync('docker', ['inspect', id], { encoding: 'utf8' }))
+    assert.equal(info.Config.Labels['com.docker.compose.project'], project)
+    assert.equal(info.Config.User, '10001:10001')
+    assert.equal(info.HostConfig.ReadonlyRootfs, true)
+    assert.equal(info.State.Health.Status, 'healthy')
+    const data = info.Mounts.find(m => m.Destination === '/data')
+    assert.equal(data.Type, 'volume')
+    assert.equal(data.RW, true)
+    assert.equal(data.Name, project + '_sqlite-data')
+    if (volume) assert.equal(data.Name, volume)
+    volume = data.Name
+    containerId = id
+    console.log('Healthy', id.slice(0, 12), info.Config.User, 'read-only root', volume)
+}
 
 function unpack(name) {
     const dir = name + '/build/distributions'
-    const archives = readdirSync(dir).filter(file => file.endsWith('.tar'))
-    assert.equal(archives.length, 1, 'Run a clean build first')
-    execFileSync('tar', ['-xf', join(dir, archives[0]), '-C', cwd])
-    const bin = join(archives[0].slice(0, -4), 'bin', name)
+    const base = name + '-' + version
+    const archive = join(dir, base + '.' + format)
+    if (!windows && format === 'zip') execFileSync('unzip', ['-q', archive, '-d', cwd])
+    else execFileSync('tar', ['-xf', archive, '-C', cwd])
+    const bin = join(base, 'bin', name)
     for (const suffix of ['', '.bat']) assert.ok(existsSync(join(cwd, bin + suffix)))
     return windows ? ['cmd.exe', '/d', '/c', bin + '.bat'] : ['./' + bin]
 }
 
 async function start([program, ...args]) {
+    if (container) return startContainer()
     server = spawn(program, args, { cwd, env, windowsHide: true, stdio: 'inherit' })
     await once(server, 'spawn')
     for (let i = 0; i < 100; i++) {
@@ -43,6 +86,12 @@ async function start([program, ...args]) {
 }
 
 async function stop() {
+    if (container) {
+        assert.equal(compose('exec', '-T', 'shiftplan-server', 'id', '-u'), '10001')
+        compose('exec', '-T', 'shiftplan-server', 'test', '-s', '/data/shiftplan.db')
+        compose('stop', 'shiftplan-server')
+        return
+    }
     if (!server?.pid || server.exitCode !== null || server.signalCode) return
     const closed = once(server, 'exit')
     if (windows) execFileSync('taskkill', ['/PID', String(server.pid), '/T', '/F'])
@@ -51,7 +100,8 @@ async function stop() {
 }
 
 try {
-    const launcher = unpack('server')
+    console.log('Testing', version, format, container ? 'Compose' : 'local')
+    const launcher = container ? [] : unpack('server')
     const [program, ...prefix] = unpack('client')
     // Arguments are fixed test data or server-generated UUIDs.
     function cli(command, exit = 0, error = '') {
@@ -82,7 +132,10 @@ try {
         ['employees', { method: 'POST', body: 'invalid' }, 415, 'INVALID_REQUEST'],
         ['shifts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' }, 400, 'INVALID_REQUEST']
     ]) {
-        const response = await fetch(url + '/api/v1/' + path, { ...options, signal: AbortSignal.timeout(5000) })
+        // Do not carry a pooled connection across a server or container restart.
+        const response = await fetch(url + '/api/v1/' + path, {
+            ...options, headers: { ...options.headers, Connection: 'close' }, signal: AbortSignal.timeout(5000)
+        })
         assert.equal(response.status, status)
         const error = await response.json()
         assert.equal(error.code, code)
@@ -126,7 +179,7 @@ try {
     assert.deepEqual(cli(replace), changed)
     await stop()
     cli('employee list', 5, 'Cannot reach ShiftPlan')
-    assert.ok(existsSync(env.SHIFTPLAN_DATABASE))
+    if (!container) assert.ok(existsSync(env.SHIFTPLAN_DATABASE))
     await start(launcher)
     assert.deepEqual(cli(list + ' --employee ' + b), [changed])
     assert.deepEqual(cli('report weekly-schedule ' + week).shifts, [{ shift, assignments: [changed] }])
@@ -138,7 +191,7 @@ try {
     cli('schedule cancel ' + job.id, 3, 'RESOURCE_NOT_FOUND')
     cli('shift update ' + s + ' --headcount 1')
     const responses = await Promise.all([a,b].map(employeeId => fetch(url + '/api/v1/assignments', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' },
         body: JSON.stringify({ employeeId, shiftId: s }), signal: AbortSignal.timeout(10000)
     })))
     const statuses = responses.map(r => r.status).sort()
@@ -155,6 +208,10 @@ try {
     assert.equal(operations.size, 22)
     console.log('PASS', process.platform, operations.size, 'operations')
 } finally {
-    await stop()
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 5 })
+    try {
+        if (!container) await stop()
+        else if (started) compose('down', '--volumes', '--rmi', 'local')
+    } finally {
+        rmSync(cwd, { recursive: true, force: true, maxRetries: 5 })
+    }
 }

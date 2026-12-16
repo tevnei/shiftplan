@@ -7,11 +7,16 @@ plugins {
 }
 
 group = "com.tevnei.shiftplan"
-version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
+version = file("VERSION").readText().trim()
+require(version.toString().matches(Regex("""(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}""")))
 
 allprojects {
     group = rootProject.group
     version = rootProject.version
+    tasks.withType<AbstractArchiveTask>().configureEach {
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+    }
     repositories { mavenCentral() }
 }
 

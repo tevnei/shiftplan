@@ -60,15 +60,18 @@ With JDK 21, Node.js 22 or 24 and tar on PATH, run `./gradlew clean check build`
 
 ## Docker
 
+Build the server TAR first or place the verified release TAR in `server/build/distributions/`. Use the matching source revision. See [deployment, backup and rollback](docs/DEPLOYMENT.md).
+
 ```shell
-docker compose up --build
+sh gradlew clean check :server:distTar
+docker compose -p shiftplan up --build --wait
 ```
 
 ## Quality and delivery
 
 The [Phase 5 report](docs/phase5/README.md) records per-module JaCoCo instruction and branch gates, baseline and final counters, and JFR measurements. Each module's `check` depends on `jacocoTestCoverageVerification`. The CI matrix feeds the `ShiftPlan quality gates` status check. Run `sh gradlew :server:profileScheduling` followed by `node scripts/profile-summary.mjs local` with JAVA_HOME set to JDK 21 for a local scheduling profile.
 
-`check` runs JUnit 5 tests, JaCoCo report generation, and Detekt across modules. GitHub Actions runs these checks and system acceptance on Linux and Windows with JDK 21. Version tags (`v*`) build both ZIPs. The current release job uploads the client ZIP and its checksum.
+`check` runs JUnit 5, JaCoCo verification and Detekt. [VERSION](VERSION) sets the client and server versions. Only a matching version tag push can publish the verified TARs, ZIPs, SHA-256 manifest and [release notes](CHANGELOG.md) after both platforms pass. See the [Phase 6 evidence](docs/PHASE6.md).
 
 ## Team responsibilities
 

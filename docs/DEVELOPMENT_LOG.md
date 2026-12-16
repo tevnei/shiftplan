@@ -1,5 +1,12 @@
 # ShiftPlan development log
 
+## 2026-12-16 — tevnei — Phase 6 release engineering (#7)
+
+- Recovered the in-progress Gradle, VERSION, Dockerfile and Compose work on feature/release-engineering. Confirmed a successful earlier 38-task build and reused the pinned JRE image. Tightened the Docker context and version handling. Added ZIP and Compose acceptance modes, release staging and rejection tests, changelog, deployment instructions and a gated tag workflow that publishes the verified artifacts without rebuilding them.
+- Windows JDK 21 `gradlew.bat clean check build :client:installDist :server:installDist --console=plain --continue` passed in 52s with 34 tasks executed and six cached. All four archive hashes matched the recovered build. Reports showed 86 passing JUnit tests, zero Detekt findings and four passing coverage gates.
+- `node scripts/acceptance.mjs --zip` passed 22/22. Fixed a Docker inspect field name and closed probe connections across container recreation after ECONNRESET. `node scripts/acceptance.mjs --compose` then passed 22/22 with different healthy non-root containers using the same SQLite volume. Temporary projects were removed. Linux client TAR help passed in an isolated Temurin container.
+- `node --test scripts/release.test.mjs`, `node scripts/release.mjs check`, `stage`, `verify` and `sha256sum --check SHA256SUMS.txt` passed. [Phase 6 evidence](PHASE6.md) records checksums, transcripts and limits. Issue lookup returned 404. Hosted CI, branch rules and publication remain unverified. No tag or release was created.
+
 ## 2026-12-15 — tevnei — Phase 5 quality gates and performance profiling (#4, #6)
 
 - Measured baseline a7423fd, added 20 Shared, Domain and Server tests and wired module JaCoCo checks into Gradle and the Windows/Linux CI matrix. Added the aggregate ShiftPlan quality gates check. Client counters stayed unchanged. [Coverage, JFR evidence and reproduction](phase5/README.md).
